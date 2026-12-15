@@ -11,12 +11,6 @@ A small self-hosted web app to plan the **40C3** (Chaos Communication Congress 2
 
 Stack: Node 22 + Express, Vue 3 (no build step), SQLite (`node:sqlite`, so there are no native deps), Docker.
 
-## Mentions
-
-I used these sprites for the application.
-Teto Sprite: https://www.pixilart.com/draw/kasane-teto-9a6dec6874ec2b7#
-kriby Sprites: https://www.rw-designer.com/cursor-set/kirby-dreamlan
-
 ## Run
 
 ```bash
@@ -79,7 +73,7 @@ docker compose run --rm --user root fahrplan-picker chown -R UID:GID /data
 ```
 
 ## Themes
-Settings → Theme: Default, Rainbow (LGBTQIA+), Trans, Rosa, Metal, Cyber, Matrix, iOS Glass, Kirby, Teto.
+Settings → Theme: Default, Rainbow (LGBTQIA+), Trans, Rosa, Metal, Cyber, Matrix, iOS Glass, Kirby, Teto, Celeste.
 The choice is stored per browser. "Background animations" can be switched off (it is off by default
 when the OS asks for reduced motion).
 
@@ -102,6 +96,31 @@ The app has a web manifest, icons and a service worker, so it can be added to th
 full-screen and still shows the last loaded schedule and picks when you're offline.
 
 **Browsers only offer installation over HTTPS** (or on `localhost`) – see the next section.
+
+## HTTPS (included)
+`docker-compose.yml` runs [Caddy](https://caddyserver.com) in front of the app. It gets a free Let's Encrypt
+certificate, renews it automatically and redirects `http://` to `https://`.
+
+1. **DNS:** create an A record (and AAAA for IPv6) for your domain, e.g. `fahrplan.maytastix.de` → your server's IP.
+2. **Ports:** 80 and 443 must be free on the server and open in the firewall
+   (`sudo ss -tlnp | grep -E ':(80|443) '` must show nothing; e.g. `sudo ufw allow 80,443/tcp`).
+3. **Config:** `cp .env.example .env` and set `DOMAIN` and `ACME_EMAIL`.
+4. **Start:** `docker compose up -d --build`, then watch `docker compose logs -f caddy` until it reports
+   `certificate obtained successfully`. Open `https://<DOMAIN>`.
+
+Port 3000 is now only bound to `127.0.0.1`, so the app is no longer reachable unencrypted from outside.
+
+**Ports 80/443 already used** (e.g. another website or nginx on the server)? Remove the `caddy` service and
+add the app to the existing proxy instead. nginx example:
+
+```nginx
+server {
+    server_name fahrplan.maytastix.de;
+    listen 443 ssl http2;   # certificate e.g. via certbot
+    location / { proxy_pass http://127.0.0.1:3000; proxy_set_header Host $host; }
+    location /api/stream { proxy_pass http://127.0.0.1:3000; proxy_buffering off; proxy_read_timeout 1h; }
+}
+```
 
 ## Notifications
 Settings → Notifications → **Enable** (per device). A few minutes before each talk you marked ✅ Going
@@ -152,6 +171,11 @@ notes about a talk open its "Next up" card.
 Clippy blinks and moves his eyebrows at random moments. The figure is split into layers
 (`public/clippy/body.png`, `eye-l/-r.png`, `brow-l/-r.png`, cut from `public/clippy.png`) that are animated separately.
 
+**Settings → Clippy** (saved per browser and nickname): show/hide Clippy, open the bubble or only show a red dot,
+close the bubble after 6/11/20/40 s or never, sway/hop/blink on or off, and which topics he talks about (next talk,
+same picks, crew plans, groups, chat, recordings, new talks, new people, splashes). Muted topics still go into the
+history. The speech bubble is kept inside the window wherever Clippy ends up in the wrapping header.
+
 ## Crew: plans for the day & crew events
 The **Crew** tab shows what everyone is up to on a day – 🍜 food, 🎪 assemblies & booths, 🌙 tonight, 💬 anything else –
 and the **crew events** people proposed (food run, booth tour, late-night session…), with a one-tap **Join**.
@@ -189,7 +213,8 @@ A group has members, a **chat** and shared **notes** (slides, Q&A questions, lin
 ## Watch later (media.ccc.de)
 Every talk has a **📺 Later** button (schedule, timeline, talk card). Marked talks get a link to the
 [media.ccc.de](https://media.ccc.de/) search for their title, and the "📺 Watch later" filter shows your list.
-Saying ❌ "Nope" to a recorded talk makes Clippy offer to add it.
+Optionally (Settings → Clippy, off by default) Clippy offers to add a recorded talk when you say ❌ "Nope";
+the offer has a "Don't ask again" button.
 
 The server looks for the recordings itself via the media.ccc.de API (`/public/events/search?q=<title>`): right after
 the talk ends, then every 20 minutes for 2 days, every 2 h up to 2 weeks, then twice a day. A result counts only if it
@@ -205,4 +230,16 @@ the link turns into "▶ Watch on media.ccc.de".
 The Teto theme (`public/themes/teto/`) uses the provided pixel art: the two-frame singing sprite dances back and forth
 on a dance floor under the navigation, baguettes drift up through the background (static when animations are off).
 
+The Celeste theme (`public/themes/celeste/`) uses the provided Madeline sprite (two run frames + one jump frame derived
+from it) and the four mountain layers cut out of the provided dusk picture (`mountains-1..4.png`, mirrored so they tile).
+Madeline runs along the bottom of the header, jumps over spikes and rocks, grabs strawberries/crystals on the way and
+can be tapped to jump; while she is in the air the mountain layers rush past with parallax. The engine is `celesteFx`
+in `app.js` (requestAnimationFrame, paused in background tabs, off when animations are off). The shark with the
+trans-flag trail, the spikes, rock, strawberry and crystal are original pixel art drawn for this app.
 
+## Import from Halfnarp
+Settings → *Import from Halfnarp*: drop the **40C3.ics** you can download on halfnarp.events.ccc.de (or paste it), the
+JSON from halfnarp's “my-preferences”, or just a list of talk titles / links. Talks are matched by pretalx talk code,
+link, GUID, numeric id (ambiguous ids prefer the curated talk) and finally by title (≈ marks a similar-title match).
+A preview shows what was found and what not; talks you already picked are kept unless you tick “also change…”.
+Imported talks become ✅ Going or 🤔 Maybe – your choice.

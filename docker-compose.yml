@@ -1,7 +1,7 @@
 services:
   fahrplan-picker:
     build: .
-    container_name: ccc-fahrplan-picker
+    container_name: fahrplan-picker
     restart: unless-stopped
     #user: "1000:1000"
     # Public access goes through Caddy (HTTPS). Port 3000 is only reachable from the server itself.

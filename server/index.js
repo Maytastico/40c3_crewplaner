@@ -144,6 +144,9 @@ function normalise(raw) {
         if (SCHEDULE_SCOPE === 'main' && category !== 'curated') continue;
         events.push({
           id: String(ev.guid ?? ev.id),
+          num: ev.id != null ? String(ev.id) : '',                                   // numeric id (frab/pretalx)
+          code: ((ev.origin_url || ev.url || '').match(/\/talk\/([A-Za-z0-9]+)\/?/) || [])[1] || '', // pretalx talk code
+          slug: ev.slug || '',
           title: ev.title ?? '(untitled)',
           subtitle: ev.subtitle || '',
           start: start.toISOString(),

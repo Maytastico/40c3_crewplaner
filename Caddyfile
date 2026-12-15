@@ -1,0 +1,24 @@
+# HTTPS reverse proxy for Fahrplan Picker.
+# Caddy fetches and renews a Let's Encrypt certificate for $DOMAIN automatically
+# and redirects http:// to https://. DOMAIN and ACME_EMAIL come from the .env file.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	# compress everything except the live-update stream (compression would buffer it)
+	@compressible not path /api/stream
+	encode @compressible zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	reverse_proxy fahrplan-picker:3000 {
+		# send Server-Sent Events through immediately
+		flush_interval -1
+	}
+}
