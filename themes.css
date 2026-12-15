@@ -1,0 +1,373 @@
+/* =====================================================================
+   Themes — selected in Settings, applied as <html data-theme="…">.
+   <html data-motion="off"> switches all background animations off.
+   ===================================================================== */
+
+/* ---------- shared helpers ---------- */
+.theme-fx { position: fixed; inset: 0; z-index: -1; pointer-events: none; display: none; }
+header > * { position: relative; z-index: 1; }
+.kirby-runner { display: none; }
+html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="off"] *::after { animation: none !important; }
+
+/* =====================================================================
+   1. Rainbow (LGBTQIA+ pride)
+   ===================================================================== */
+html[data-theme="rainbow"] {
+  --bg: #120f1a; --panel: #1b1726; --panel2: #251f35; --line: #3a3150;
+  --text: #f6f1ff; --text-2: #d8cfec; --muted: #a99fc4; --accent: #ff4fa3;
+  --header-bg: rgba(18,15,26,.9);
+  --body-bg: radial-gradient(60vw 40vh at 0% 0%, rgba(228,3,3,.16), transparent 70%),
+             radial-gradient(60vw 40vh at 100% 10%, rgba(0,77,255,.16), transparent 70%),
+             radial-gradient(70vw 50vh at 50% 110%, rgba(117,7,135,.2), transparent 70%), #120f1a;
+  --chip: #c79bff; --chip-hover: rgba(199,155,255,.12); --chip-on: #ff4fa3; --chip-on-text: #fff;
+}
+html[data-theme="rainbow"] header { border-bottom: 0; }
+html[data-theme="rainbow"] header::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; z-index: 0;
+  background: linear-gradient(90deg, #e40303, #ff8c00, #ffed00, #008026, #004dff, #750787, #e40303);
+  background-size: 200% 100%; animation: rainbow-slide 6s linear infinite;
+}
+@keyframes rainbow-slide { to { background-position: -200% 0; } }
+html[data-theme="rainbow"] .brand span, html[data-theme="rainbow"] .login-card h1 span {
+  background: linear-gradient(90deg, #ff5a5a, #ffb340, #ffe94d, #4dd67a, #4d8bff, #b45dd6);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+html[data-theme="rainbow"] .primary,
+html[data-theme="rainbow"] .fp.on:not(.track) {
+  background: linear-gradient(90deg, #e40303, #ff8c00, #ffed00, #008026, #004dff, #750787); border-color: transparent; color: #fff;
+  text-shadow: 0 1px 2px rgba(0,0,0,.6);
+}
+html[data-theme="rainbow"] .login-card { border-top: 5px solid; border-image: linear-gradient(90deg, #e40303, #ff8c00, #ffed00, #008026, #004dff, #750787) 1; }
+
+/* =====================================================================
+   2. Trans pride
+   ===================================================================== */
+html[data-theme="trans"] {
+  color-scheme: light;
+  --bg: #f6fbff; --panel: #ffffff; --panel2: #eef6fc; --line: #d3e5f2;
+  --text: #1c2a37; --text-2: #3c4f60; --muted: #5d7183; --accent: #d9577e; --on-accent: #fff;
+  --going: #1e9a58; --thinking: #c68600; --not_going: #d23a43;
+  --header-bg: rgba(255,255,255,.92);
+  --body-bg: linear-gradient(180deg, #e6f6fe 0, #fdf0f3 50%, #f6fbff 100%);
+  --chip: #2d9fd3; --chip-hover: rgba(91,206,250,.15); --chip-on: #f5a9b8; --chip-on-text: #1c2a37;
+  --overlay: rgba(28,42,55,.06); --overlay-line: rgba(28,42,55,.18); --ring: #1c2a37;
+}
+html[data-theme="trans"] header { border-bottom: 0; padding-bottom: calc(.7rem + 10px); }
+html[data-theme="trans"] header::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; z-index: 0;
+  background: linear-gradient(180deg, #5bcefa 0 20%, #f5a9b8 20% 40%, #fff 40% 60%, #f5a9b8 60% 80%, #5bcefa 80%);
+}
+html[data-theme="trans"] .brand span, html[data-theme="trans"] .login-card h1 span { color: #2d9fd3; }
+html[data-theme="trans"] .primary { background: linear-gradient(90deg, #5bcefa, #f5a9b8); color: #1c2a37; }
+html[data-theme="trans"] .banner { background: #fff3d6; color: #6b4a00; }
+
+/* =====================================================================
+   3. Rosa
+   ===================================================================== */
+html[data-theme="rosa"] {
+  color-scheme: light;
+  --bg: #fff0f6; --panel: #ffffff; --panel2: #ffe4f0; --line: #f6c5da;
+  --text: #4b1934; --text-2: #6e3a55; --muted: #9b5f7c; --accent: #e3448a; --on-accent: #fff;
+  --going: #1f9a5a; --thinking: #c47f00; --not_going: #d23a55;
+  --header-bg: rgba(255,240,246,.92);
+  --body-bg: radial-gradient(80vw 60vh at 100% 0%, #ffd6e8, transparent 70%), #fff0f6;
+  --chip: #d6609a; --chip-hover: rgba(227,68,138,.1); --chip-on: #e3448a; --chip-on-text: #fff;
+  --overlay: rgba(227,68,138,.08); --overlay-line: rgba(227,68,138,.3); --ring: #4b1934;
+  --radius: 14px;
+  --font: ui-rounded, "SF Pro Rounded", "Nunito", "Quicksand", system-ui, sans-serif;
+}
+html[data-theme="rosa"] .banner { background: #ffe9c7; color: #7a4a00; }
+
+/* =====================================================================
+   4. Metal — brushed steel & chrome
+   ===================================================================== */
+html[data-theme="metal"] {
+  --bg: #17191c; --panel: #2a2d31; --panel2: #363a40; --line: #50565e;
+  --text: #eef1f4; --text-2: #c9ced4; --muted: #9ba3ac; --accent: #ff6a1a; --on-accent: #111;
+  --header-bg: linear-gradient(180deg, #4a4f56, #2b2e33);
+  --body-bg: repeating-linear-gradient(90deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px),
+             linear-gradient(180deg, #24272b, #121315);
+  --chip: #c2c8cf; --chip-hover: rgba(194,200,207,.1); --chip-on: #d9dee3; --chip-on-text: #111;
+  --radius: 4px;
+}
+html[data-theme="metal"] .event, html[data-theme="metal"] .person-card,
+html[data-theme="metal"] .tl-wrap, html[data-theme="metal"] .login-card {
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 1px, transparent 1px 2px),
+              linear-gradient(180deg, #34373c, #26292d);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 2px 6px rgba(0,0,0,.5);
+}
+html[data-theme="metal"] header { box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 3px 10px rgba(0,0,0,.6); border-bottom-color: #111; }
+html[data-theme="metal"] .brand-name, html[data-theme="metal"] .login-card h1 {
+  text-transform: uppercase; letter-spacing: .08em; font-weight: 900;
+  background: linear-gradient(180deg, #ffffff 0%, #c9ced4 45%, #6f767e 50%, #e6e9ec 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+html[data-theme="metal"] .brand-name span, html[data-theme="metal"] .login-card h1 span { color: transparent; }
+
+html[data-theme="metal"] .fp.on:not(.track), html[data-theme="metal"] nav button.active,
+html[data-theme="metal"] .primary {
+  background: linear-gradient(180deg, #f4f6f8, #b9c0c7 50%, #8e969e 51%, #d5dade); color: #111; border-color: #6f767e;
+  box-shadow: inset 0 1px 0 #fff;
+}
+html[data-theme="metal"] .vote button.on { box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 50%, transparent); }
+
+/* =====================================================================
+   5. Cyber — neon synthwave
+   ===================================================================== */
+html[data-theme="cyber"] {
+  --bg: #07020f; --panel: rgba(20,6,40,.82); --panel-solid: #14062a; --panel2: #1e0b3a; --line: #43207a;
+  --text: #e9f9ff; --text-2: #c6d7f5; --muted: #8f84c2; --accent: #ff2bd6; --on-accent: #07020f;
+  --going: #2bff9a; --thinking: #ffe14d; --not_going: #ff3d6e;
+  --header-bg: rgba(10,2,22,.85);
+  --body-bg: linear-gradient(180deg, #07020f 0%, #14052b 60%, #2a0a4a 100%);
+  --chip: #00f0ff; --chip-hover: rgba(0,240,255,.12); --chip-on: #ff2bd6; --chip-on-text: #07020f;
+  --overlay: rgba(0,240,255,.07); --overlay-line: rgba(0,240,255,.35);
+  --radius: 2px; --blur: blur(6px);
+}
+html[data-theme="cyber"] .theme-fx.cyber { display: block; }
+.theme-fx.cyber::before { /* sun */
+  content: ""; position: absolute; left: 50%; bottom: 34vh; width: 46vh; height: 46vh; transform: translateX(-50%); border-radius: 50%;
+  background: repeating-linear-gradient(180deg, transparent 0 58%, #07020f 58% 61%, transparent 61% 66%, #07020f 66% 70%, transparent 70% 76%, #07020f 76% 81%, transparent 81%),
+              linear-gradient(180deg, #ffe14d, #ff2bd6 70%);
+  filter: drop-shadow(0 0 40px rgba(255,43,214,.6)); opacity: .35;
+}
+.theme-fx.cyber::after { /* perspective grid */
+  content: ""; position: absolute; left: -50%; right: -50%; bottom: 0; height: 40vh; transform-origin: bottom; transform: perspective(300px) rotateX(60deg);
+  background-image: linear-gradient(rgba(255,43,214,.55) 2px, transparent 2px), linear-gradient(90deg, rgba(0,240,255,.45) 2px, transparent 2px);
+  background-size: 60px 60px; animation: cyber-grid 1.6s linear infinite; opacity: .55;
+  mask-image: linear-gradient(to top, #000 30%, transparent);
+}
+@keyframes cyber-grid { to { background-position: 0 60px; } }
+html[data-theme="cyber"] .brand, html[data-theme="cyber"] .login-card h1 {
+  font-family: var(--mono); text-transform: uppercase; letter-spacing: .12em; color: #00f0ff;
+  text-shadow: 0 0 6px #00f0ff, 0 0 18px rgba(0,240,255,.6);
+}
+html[data-theme="cyber"] .brand span, html[data-theme="cyber"] .login-card h1 span { color: #ff2bd6; text-shadow: 0 0 6px #ff2bd6, 0 0 18px rgba(255,43,214,.7); }
+html[data-theme="cyber"] header { border-bottom: 1px solid #ff2bd6; box-shadow: 0 0 18px rgba(255,43,214,.45); }
+html[data-theme="cyber"] .event, html[data-theme="cyber"] .person-card, html[data-theme="cyber"] .tl-wrap, html[data-theme="cyber"] .login-card {
+  box-shadow: 0 0 0 1px rgba(0,240,255,.15), 0 0 16px rgba(0,240,255,.08);
+}
+html[data-theme="cyber"] .fp.on, html[data-theme="cyber"] .vote button.on, html[data-theme="cyber"] nav button.active { box-shadow: 0 0 12px rgba(255,43,214,.6); }
+html[data-theme="cyber"] h2.slot { color: #00f0ff; font-family: var(--mono); }
+
+/* =====================================================================
+   6. Matrix — digital rain
+   ===================================================================== */
+html[data-theme="matrix"] {
+  --bg: #000; --panel: rgba(0,14,2,.86); --panel-solid: #000e02; --panel2: #001f05; --line: #0f4d17;
+  --text: #b8ffbf; --text-2: #8fe59a; --muted: #3fbf52; --accent: #00ff41; --on-accent: #000;
+  --going: #00ff41; --thinking: #d6ff3d; --not_going: #ff4040;
+  --header-bg: rgba(0,0,0,.88);
+  --body-bg: transparent;
+  --chip: #00c832; --chip-hover: rgba(0,255,65,.1); --chip-on: #00ff41; --chip-on-text: #000;
+  --overlay: rgba(0,255,65,.07); --overlay-line: rgba(0,255,65,.35);
+  --radius: 0; --blur: blur(2px);
+  --font: var(--mono);
+}
+html[data-theme="matrix"] .theme-fx.matrix { display: block; opacity: .35; }
+html[data-theme="matrix"] .brand, html[data-theme="matrix"] .login-card h1 { color: #00ff41; text-shadow: 0 0 8px rgba(0,255,65,.8); }
+html[data-theme="matrix"] .brand span, html[data-theme="matrix"] .login-card h1 span { color: #b8ffbf; }
+html[data-theme="matrix"] .brand-name::after { content: "_"; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+html[data-theme="matrix"] .tl-block { font-family: var(--mono); }
+
+/* =====================================================================
+   7. iOS Glass
+   ===================================================================== */
+html[data-theme="glass"] {
+  color-scheme: light;
+  --bg: #dfe8f5; --panel: rgba(255,255,255,.5); --panel-solid: rgba(246,248,252,.94); --panel2: rgba(255,255,255,.6); --line: rgba(255,255,255,.75);
+  --text: #1c1c1e; --text-2: #3a3a3c; --muted: #6c6c70; --accent: #007aff; --on-accent: #fff;
+  --going: #28a745; --thinking: #e08e00; --not_going: #ff3b30;
+  --header-bg: rgba(255,255,255,.45);
+  --body-bg: radial-gradient(45vw 45vw at 8% 12%, #ffb3c7 0, transparent 60%),
+             radial-gradient(40vw 40vw at 92% 8%, #9ad0ff 0, transparent 60%),
+             radial-gradient(50vw 50vw at 70% 95%, #c4b5ff 0, transparent 60%),
+             radial-gradient(40vw 40vw at 10% 90%, #a8f0d4 0, transparent 60%), #eef2f8;
+  --chip: #007aff; --chip-hover: rgba(0,122,255,.1); --chip-on: #007aff; --chip-on-text: #fff;
+  --overlay: rgba(0,122,255,.08); --overlay-line: rgba(0,122,255,.3); --ring: #1c1c1e;
+  --radius: 18px; --blur: blur(22px) saturate(180%);
+  --font: -apple-system, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+}
+html[data-theme="glass"] header { backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-bottom: 1px solid rgba(255,255,255,.6); }
+html[data-theme="glass"] .event, html[data-theme="glass"] .person-card, html[data-theme="glass"] .tl-wrap, html[data-theme="glass"] .login-card {
+  box-shadow: 0 8px 32px rgba(31,38,135,.12), inset 0 1px 0 rgba(255,255,255,.8);
+}
+html[data-theme="glass"] nav button, html[data-theme="glass"] .fp, html[data-theme="glass"] .chip,
+html[data-theme="glass"] .vote button, html[data-theme="glass"] .tl-pick { border-radius: 999px; }
+html[data-theme="glass"] .fp { font-family: var(--font); text-transform: none; letter-spacing: 0; font-weight: 500; }
+html[data-theme="glass"] nav button.active { background: rgba(255,255,255,.75); box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+html[data-theme="glass"] input, html[data-theme="glass"] select { border-radius: 12px; background: rgba(255,255,255,.6); }
+html[data-theme="glass"] .banner { background: rgba(255,214,140,.7); color: #5a3d00; }
+html[data-theme="glass"] .brand span, html[data-theme="glass"] .login-card h1 span { color: #007aff; }
+
+/* =====================================================================
+   8. Kirby — pink, stars, Kirby cursors, Kirby running through the navigation
+   ===================================================================== */
+html[data-theme="kirby"] {
+  color-scheme: light;
+  --bg: #ffeaf3; --panel: #fff8fb; --panel2: #ffe1ee; --line: #f6b8d3;
+  --text: #5a1838; --text-2: #7a3a5a; --muted: #a45c80; --accent: #ff4f9a; --on-accent: #fff;
+  --going: #1f9a5a; --thinking: #d08a00; --not_going: #e03050;
+  --header-bg: linear-gradient(180deg, #bfe6ff 0%, #ffd8ea 100%);
+  --body-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cpath d='M30 18l3.5 7.5 8 1-6 5.5 1.6 8-7.1-4-7.1 4 1.6-8-6-5.5 8-1z' fill='%23ffc7df'/%3E%3Cpath d='M90 78l2.4 5 5.4.7-4 3.7 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.7 5.4-.7z' fill='%23ffe08a'/%3E%3C/svg%3E"), #ffeaf3;
+  --chip: #e2508f; --chip-hover: rgba(255,79,154,.1); --chip-on: #ff4f9a; --chip-on-text: #fff;
+  --overlay: rgba(255,79,154,.1); --overlay-line: rgba(255,79,154,.35); --ring: #5a1838;
+  --radius: 16px;
+  --font: ui-rounded, "SF Pro Rounded", "Nunito", "Comic Neue", system-ui, sans-serif;
+}
+html[data-theme="kirby"] header { padding-bottom: 38px; border-bottom: 3px solid #ff9cc6; }
+html[data-theme="kirby"] header::before { /* drifting clouds & stars behind the nav */
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(14px 9px at 12% 30%, #fff 98%, transparent), radial-gradient(20px 12px at 15% 36%, #fff 98%, transparent),
+    radial-gradient(16px 10px at 58% 22%, #fff 98%, transparent), radial-gradient(22px 12px at 62% 30%, #fff 98%, transparent),
+    radial-gradient(3px 3px at 35% 25%, #ffe066 98%, transparent), radial-gradient(3px 3px at 80% 40%, #ffe066 98%, transparent),
+    radial-gradient(2px 2px at 45% 60%, #fff59d 98%, transparent), radial-gradient(2px 2px at 90% 20%, #fff59d 98%, transparent);
+  background-size: 600px 100%; animation: kirby-sky 40s linear infinite;
+}
+@keyframes kirby-sky { to { background-position: -600px 0; } }
+html[data-theme="kirby"] .kirby-runner {
+  display: block; position: absolute; z-index: 0; bottom: 3px; left: 0; width: 42px; height: 32px; pointer-events: none;
+  background: url("themes/kirby/run.png") 0 0 / 168px 32px no-repeat; image-rendering: pixelated;
+  animation: kirby-steps .53s steps(4) infinite, kirby-run 14s linear infinite;
+}
+@keyframes kirby-steps { to { background-position: -168px 0; } }
+@keyframes kirby-run { from { transform: translateX(-60px); } to { transform: translateX(calc(100vw + 20px)); } }
+html[data-theme="kirby"] .brand span, html[data-theme="kirby"] .login-card h1 span { color: #ff4f9a; text-shadow: 2px 2px 0 #ffe066; }
+html[data-theme="kirby"] .brand { text-shadow: 0 1px 0 #fff; }
+html[data-theme="kirby"] nav button { color: #7a3a5a; }
+html[data-theme="kirby"] nav button.active { background: rgba(255,255,255,.75); border-color: #ff9cc6; }
+html[data-theme="kirby"] .primary { box-shadow: 0 3px 0 #c9306f; }
+html[data-theme="kirby"] .banner { background: #fff1c2; color: #6b4a00; }
+/* cursors from the Kirby cursor set (first frame of each animation; hotspots from the original files) */
+html[data-theme="kirby"], html[data-theme="kirby"] body { cursor: url("themes/kirby/normal.png") 0 0, auto; }
+html[data-theme="kirby"] a, html[data-theme="kirby"] button, html[data-theme="kirby"] select, html[data-theme="kirby"] summary,
+html[data-theme="kirby"] label, html[data-theme="kirby"] .tl-block, html[data-theme="kirby"] .theme-card { cursor: url("themes/kirby/link.png") 0 0, pointer; }
+html[data-theme="kirby"] input:not([type="checkbox"]), html[data-theme="kirby"] textarea { cursor: url("themes/kirby/text.png") 15 15, text; }
+html[data-theme="kirby"] button:disabled { cursor: url("themes/kirby/unavaible.png") 0 0, not-allowed; }
+html[data-theme="kirby"] [title]:not(button):not(a) { cursor: url("themes/kirby/help.png") 0 0, help; }
+html[data-theme="kirby"] .tl-wrap { cursor: url("themes/kirby/horizontal.png") 20 24, ew-resize; }
+html[data-theme="kirby"] .tl-wrap .tl-block { cursor: url("themes/kirby/link.png") 0 0, pointer; }
+html[data-theme="kirby"].is-busy, html[data-theme="kirby"].is-busy * { cursor: url("themes/kirby/busy.png") 0 0, wait !important; }
+
+/* light themes: darken the (light) official track colours so they stay readable on white */
+html[data-theme="trans"] :is(.fp.track:not(.on), .tag.track),
+html[data-theme="rosa"] :is(.fp.track:not(.on), .tag.track),
+html[data-theme="glass"] :is(.fp.track:not(.on), .tag.track),
+html[data-theme="kirby"] :is(.fp.track:not(.on), .tag.track) { color: color-mix(in srgb, var(--tc) 55%, #000); }
+
+/* =====================================================================
+   Settings page
+   ===================================================================== */
+.settings h2 { font-size: 1.1rem; margin: .5rem 0 .2rem; }
+.settings > p { margin: 0 0 1rem; }
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .8rem; }
+.theme-card { text-align: left; padding: 0; border: 2px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden;
+  display: grid; transition: transform .12s, border-color .12s; }
+.theme-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+.theme-card.on { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+.theme-preview { height: 92px; position: relative; padding: 10px; display: grid; gap: 6px; align-content: start; }
+.theme-preview .tp-bar { height: 12px; border-radius: 4px; }
+.theme-preview .tp-card { height: 22px; border-radius: 6px; border-left: 4px solid; }
+.theme-preview .tp-chips { display: flex; gap: 4px; }
+.theme-preview .tp-chips i { width: 26px; height: 9px; border-radius: 3px; border: 1.5px solid; }
+.theme-preview img { position: absolute; right: 8px; bottom: 6px; width: 40px; image-rendering: pixelated; }
+.theme-meta { padding: .6rem .8rem .75rem; }
+.theme-meta b { display: block; }
+.theme-meta small { color: var(--muted); }
+.theme-card .check { float: right; color: var(--accent); font-weight: 700; }
+.settings-row { display: flex; align-items: center; gap: .6rem; margin-top: 1.4rem; padding: .8rem 1rem; background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--radius); }
+.settings-row input { width: 18px; height: 18px; }
+
+/* =====================================================================
+   Splash text colours per theme
+   ===================================================================== */
+html[data-theme="rainbow"] { --splash: #ff4fa3; --splash-shadow: #1a1026; }
+html[data-theme="rainbow"] .splash { animation: splash-pulse .55s ease-in-out infinite alternate, splash-rainbow 3s linear infinite; }
+@keyframes splash-rainbow { 0%,100% { color: #ff5a5a; } 17% { color: #ffb340; } 33% { color: #ffe94d; } 50% { color: #4dd67a; } 67% { color: #4d8bff; } 83% { color: #c36bff; } }
+html[data-theme="trans"]  { --splash: #2d9fd3; --splash-shadow: #f5a9b8; }
+html[data-theme="rosa"]   { --splash: #e3448a; --splash-shadow: #ffc2dc; }
+html[data-theme="metal"]  { --splash: #ff7a26; --splash-shadow: #2a1000; --splash-glow: 0 0 10px rgba(255,106,26,.45); }
+html[data-theme="cyber"]  { --splash: #00f0ff; --splash-shadow: #ff2bd6; --splash-glow: 0 0 12px rgba(0,240,255,.7); }
+html[data-theme="matrix"] { --splash: #00ff41; --splash-shadow: #003b0f; --splash-glow: 0 0 8px rgba(0,255,65,.7); }
+html[data-theme="glass"]  { --splash: #007aff; --splash-shadow: rgba(255,255,255,.95); }
+html[data-theme="kirby"]  { --splash: #ff4f9a; --splash-shadow: #ffe066; }
+
+/* =====================================================================
+   9. Teto — red & charcoal, Teto dancing in the header, baguettes flying by
+   ===================================================================== */
+html[data-theme="teto"] {
+  --bg: #1f1a1d; --panel: rgba(43,35,39,.93); --panel-solid: #2b2327; --panel2: #382d32; --line: #56444b;
+  --text: #fff1f3; --text-2: #f3cfd6; --muted: #c99ba7; --accent: #ff3b55; --on-accent: #fff;
+  --header-bg: linear-gradient(180deg, #3d2b32 0%, #2a2226 100%);
+  --body-bg: radial-gradient(70vw 50vh at 85% 0%, rgba(255,59,85,.18), transparent 70%),
+             radial-gradient(60vw 50vh at 0% 100%, rgba(255,143,163,.12), transparent 70%), #1f1a1d;
+  --chip: #ff8fa3; --chip-hover: rgba(255,143,163,.12); --chip-on: #ff3b55; --chip-on-text: #fff;
+  --overlay: rgba(255,59,85,.09); --overlay-line: rgba(255,59,85,.35);
+  --splash: #ffc875; --splash-shadow: #8a2a3a;
+  --radius: 12px; --blur: blur(2px);
+}
+html[data-theme="teto"] .brand span, html[data-theme="teto"] .login-card h1 span { color: #ff3b55; }
+/* dance floor under the navigation, with Teto's red/black stripes as the edge */
+html[data-theme="teto"] header { padding-bottom: 58px; border-bottom: 0; }
+html[data-theme="teto"] header::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; z-index: 0;
+  background: repeating-linear-gradient(90deg, #ff3b55 0 18px, #1a1416 18px 24px);
+}
+.teto-dancer { display: none; }
+html[data-theme="teto"] .teto-dancer {
+  display: block; position: absolute; z-index: 0; left: 0; bottom: 5px; width: 40px; height: 53px; pointer-events: none;
+  animation: teto-walk 26s linear infinite;
+}
+html[data-theme="teto"] .teto-dancer i {
+  position: absolute; inset: 0; background: url("themes/teto/dance.png") 0 0 / 80px 53px no-repeat; image-rendering: pixelated;
+  filter: drop-shadow(0 0 1px rgba(255,255,255,.9)) drop-shadow(0 0 1px rgba(255,255,255,.6)); transform-origin: bottom center;
+  animation: teto-frames .7s steps(2) infinite, teto-bounce .35s ease-in-out infinite alternate;
+}
+@keyframes teto-frames { to { background-position: -80px 0; } }
+@keyframes teto-bounce { from { transform: translateY(0) rotate(-4deg); } to { transform: translateY(-5px) rotate(4deg); } }
+/* dances along the header and back; turns around at each end */
+@keyframes teto-walk {
+  0%     { transform: translateX(3vw) scaleX(1); }
+  49.9%  { transform: translateX(calc(100vw - 3vw - 40px)) scaleX(1); }
+  50%    { transform: translateX(calc(100vw - 3vw - 40px)) scaleX(-1); }
+  100%   { transform: translateX(3vw) scaleX(-1); }
+}
+/* baguettes drifting up through the background */
+html[data-theme="teto"] .theme-fx.teto { display: block; overflow: hidden; }
+.theme-fx.teto i {
+  position: absolute; bottom: -120px; width: var(--s, 64px); height: var(--s, 64px); opacity: var(--o, .32);
+  background: url("themes/teto/baguette.png") center / contain no-repeat; image-rendering: pixelated;
+  animation: teto-bag var(--d, 26s) linear infinite; animation-delay: var(--delay, 0s);
+}
+@keyframes teto-bag {
+  from { transform: translate(0, 0) rotate(var(--r0, 0deg)); }
+  to   { transform: translate(var(--dx, 12vw), calc(-100vh - 260px)) rotate(var(--r1, 360deg)); }
+}
+.theme-fx.teto i:nth-child(1)  { left: 4%;  --s: 70px; --d: 28s; --delay: -3s;  --dx: 10vw;  --r1: 300deg; --top: 12%; --rest: 35deg; }
+.theme-fx.teto i:nth-child(2)  { left: 14%; --s: 46px; --d: 22s; --delay: -14s; --dx: -6vw;  --r1: -280deg; --o: .25; --top: 64%; --rest: -20deg; }
+.theme-fx.teto i:nth-child(3)  { left: 23%; --s: 88px; --d: 34s; --delay: -22s; --dx: 8vw;   --r1: 200deg; --o: .22; --top: 30%; --rest: 60deg; }
+.theme-fx.teto i:nth-child(4)  { left: 33%; --s: 56px; --d: 25s; --delay: -8s;  --dx: -10vw; --r1: -360deg; --top: 82%; --rest: 15deg; }
+.theme-fx.teto i:nth-child(5)  { left: 44%; --s: 40px; --d: 19s; --delay: -11s; --dx: 6vw;   --r1: 420deg; --o: .28; --top: 8%; --rest: -45deg; }
+.theme-fx.teto i:nth-child(6)  { left: 52%; --s: 76px; --d: 31s; --delay: -27s; --dx: -8vw;  --r1: -240deg; --o: .24; --top: 48%; --rest: 30deg; }
+.theme-fx.teto i:nth-child(7)  { left: 61%; --s: 52px; --d: 23s; --delay: -5s;  --dx: 12vw;  --r1: 330deg; --top: 72%; --rest: -10deg; }
+.theme-fx.teto i:nth-child(8)  { left: 70%; --s: 94px; --d: 36s; --delay: -18s; --dx: -5vw;  --r1: -200deg; --o: .2; --top: 20%; --rest: 50deg; }
+.theme-fx.teto i:nth-child(9)  { left: 78%; --s: 44px; --d: 20s; --delay: -16s; --dx: 7vw;   --r1: 380deg; --o: .3; --top: 58%; --rest: 25deg; }
+.theme-fx.teto i:nth-child(10) { left: 86%; --s: 66px; --d: 27s; --delay: -1s;  --dx: -9vw;  --r1: -320deg; --top: 36%; --rest: -35deg; }
+.theme-fx.teto i:nth-child(11) { left: 93%; --s: 50px; --d: 24s; --delay: -20s; --dx: -12vw; --r1: 260deg; --o: .26; --top: 88%; --rest: 40deg; }
+.theme-fx.teto i:nth-child(12) { left: 38%; --s: 62px; --d: 29s; --delay: -25s; --dx: 4vw;   --r1: -300deg; --o: .22; --top: 5%; --rest: -15deg; }
+/* without animations the baguettes just lie around */
+html[data-motion="off"] .theme-fx.teto i { bottom: auto; top: var(--top, 50%); transform: rotate(var(--rest, 35deg)); }
+html[data-theme="teto"] .theme-card .theme-preview img { width: 26px; }
+@media (max-width: 640px) { html[data-theme="teto"] header { padding-bottom: 56px; } }
+
+/* themes with a moving background layer: paint the backdrop on <html>, keep <body> transparent,
+   otherwise the body background covers the effect layer (z-index: -1) */
+html[data-theme="teto"] {
+  background: radial-gradient(70vw 50vh at 85% 0%, rgba(255,59,85,.18), transparent 70%),
+              radial-gradient(60vw 50vh at 0% 100%, rgba(255,143,163,.12), transparent 70%), #1f1a1d;
+  --body-bg: transparent;
+}
+html[data-theme="cyber"] { background: linear-gradient(180deg, #07020f 0%, #14052b 60%, #2a0a4a 100%) fixed; --body-bg: transparent; }

@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1115">
+  <meta name="description" content="Pick 40C3 Fahrplan events together with your friends">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=2">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mays Planer">
+  <meta name="application-name" content="Mays 40c3 Planer">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Mays 40c3 Planer</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/themes.css">
+  <script>
+    // apply the saved theme before first paint (no flash of the default theme)
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem('theme') || 'default';
+      document.documentElement.dataset.motion = localStorage.getItem('motion') || 'on';
+    } catch (e) {}
+    // the install prompt can fire before the app has mounted – keep it for later
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__installPrompt = e; });
+  </script>
+</head>
+<body>
+<div class="theme-fx cyber" aria-hidden="true"></div>
+<div class="theme-fx teto" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<canvas class="theme-fx matrix" id="matrix-fx" aria-hidden="true"></canvas>
+<div id="app" v-cloak>
+
+  <!-- ---------- login ---------- -->
+  <div v-if="!me" class="login">
+    <form class="login-card" @submit.prevent="login(nickInput)">
+      <div class="login-head">
+      </div>
+      <div class="login-title">
+        <h1>Mays <span>40c3</span> Planer</h1>
+        <button v-if="splash" type="button" class="splash big" :key="splash" @click="nextSplash" title="Click for another one">{{ splash }}</button>
+      </div>
+      <p class="muted">{{ conf?.title || 'Chaos Communication Congress' }} — pick a nickname, mark talks, see what your crew picked.</p>
+      <input v-model="nickInput" maxlength="24" placeholder="your nickname" autofocus>
+      <button class="primary" :disabled="!nickInput.trim()">Let's go</button>
+      <p v-if="error" class="err">{{ error }}</p>
+      <div v-if="users.length" class="existing">
+        <span class="muted">Or continue as</span>
+        <button type="button" v-for="u in users" :key="u.nick" class="chip" @click="login(u.nick)"><user-avatar :nick="u.nick" small></user-avatar>{{ u.nick }}</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ---------- main ---------- -->
+  <template v-else>
+    <header>
+      <div class="kirby-runner" aria-hidden="true"></div>
+      <div class="teto-dancer" aria-hidden="true"><i></i></div>
+      <div class="brand">
+          <em class="v-long">Mays <span>40c3</span> Planer</em>
+          <em class="v-mid">Mays <span>Planer</span></em>
+          <em class="v-short"><span>40c3</span></em>
+        </b>
+        <button v-if="splash" class="splash" :key="splash" @click="nextSplash" title="Click for another one – suggest your own in Settings">{{ splash }}</button>
+      </div>
+      <nav>
+        <button :class="{active: view==='schedule'}" @click="view='schedule'">Schedule</button>
+        <button :class="{active: view==='timeline'}" @click="view='timeline'">Timeline</button>
+        <button :class="{active: view==='crew'}" @click="view='crew'">Crew</button>
+        <button :class="{active: view==='people'}" @click="view='people'">People <b>{{ users.length }}</b></button>
+        <button :class="{active: view==='settings'}" @click="view='settings'">Settings <b v-if="splashOpenForMe" class="nav-badge" title="Splash suggestions waiting for your vote">{{ splashOpenForMe }}</b></button>
+      </nav>
+      <div class="me">
+        <div class="clippy-wrap">
+          <button class="clippy" @click="clippyClick" aria-label="Clippy assistant"
+                  title="Clippy – click: next talk / next note · double-click: history">
+            <!-- one layer per animation so they can run at the same time -->
+            <span class="c-press" :class="{press: clippy.press}">
+              <span class="c-jump" :class="{bounce: clippy.bounce, jump: clippy.jump, happy: clippy.happy}">
+                <span class="c-idle c-fig" :class="[{blink: clippy.blink}, clippy.brow ? 'brow-' + clippy.brow : '']">
+                  <img src="/clippy/body.png" alt=""><img class="c-eye-l" src="/clippy/eye-l.png" alt=""><img class="c-eye-r" src="/clippy/eye-r.png" alt=""><img class="c-brow-l" src="/clippy/brow-l.png" alt=""><img class="c-brow-r" src="/clippy/brow-r.png" alt="">
+                </span>
+                <span v-if="clippy.happy" class="c-hearts" aria-hidden="true"><i>💛</i><i>💖</i><i>✨</i></span>
+              </span>
+            </span>
+            <i v-if="clippy.queue.length && !clippy.msg" class="clippy-dot">{{ clippy.queue.length }}</i>
+          </button>
+          <div v-if="clippy.msg && !clippy.historyOpen" class="clippy-bubble" :class="'k-' + clippy.msg.kind"
+               @mouseenter="clippyHold(true); clippy.happy = true" @mouseleave="clippyHold(false); clippy.happy = false">
+            <button class="cb-close" @click.stop="clippyNext" aria-label="Close">✕</button>
+            <p :class="{'cb-link': clippy.msg.eventId}" @click="clippy.msg.eventId && openNext(clippy.msg.eventId)">{{ clippy.msg.text }}<span v-if="clippy.msg.eventId" class="cb-details"> Details ›</span></p>
+            <div v-if="clippy.msg.actions" class="cb-actions">
+              <button v-for="a in clippy.msg.actions" :key="a.label" @click.stop="runClippyAction(a)">{{ a.label }}</button>
+            </div>
+            <small v-if="clippy.queue.length" class="cb-more">+{{ clippy.queue.length }} more – click Clippy</small>
+          </div>
+          <div v-if="clippy.historyOpen" class="clippy-bubble history" @mouseenter="clippy.happy = true" @mouseleave="clippy.happy = false">
+            <div class="cb-head">
+              <b>📎 Clippy's notes</b>
+              <button class="cb-clear" @click="clearClippy">clear</button>
+              <button class="cb-close" @click="clippy.historyOpen = false; clippy.happy = false" aria-label="Close">✕</button>
+            </div>
+            <ul v-if="clippy.history.length">
+              <li v-for="h in clippy.history" :key="h.t + h.text" :class="['k-' + h.kind, {'cb-link': h.eventId}]" @click="h.eventId && openNext(h.eventId)">
+                <small>{{ fmtAgo(h.t) }}</small>{{ h.text }}
+                <span v-if="h.actions" class="cb-actions small"><button v-for="a in h.actions" :key="a.label" @click.stop="runClippyAction(a)">{{ a.label }}</button></span>
+              </li>
+            </ul>
+            <p v-else class="cb-empty">Nothing yet. I'll let you know when something happens!</p>
+          </div>
+        </div>
+        <user-avatar :nick="me"></user-avatar>{{ me }}
+        <button class="link" @click="logout">switch</button>
+      </div>
+    </header>
+
+    <div v-if="scheduleError" class="banner">
+      Couldn't refresh the Fahrplan ({{ scheduleError }}).
+      <template v-if="events.length">Showing the copy from {{ fmtDateTime(fetchedAt) }}.</template>
+    </div>
+
+    <!-- schedule view -->
+    <main v-if="view==='schedule'">
+      <div class="toolbar fp-filters">
+        <div class="fp-row">
+          <button class="fp" :class="{on: mineOnly}" @click="mineOnly = !mineOnly">My schedule</button>
+          <button class="fp" :class="{on: watchOnly}" @click="watchOnly = !watchOnly">📺 Watch later <small>{{ watchCount }}</small></button>
+          <span class="fp-sep">|</span>
+          <button v-for="c in CATEGORIES" :key="c.key" class="fp" :class="{on: category === c.key}"
+                  @click="category = c.key">{{ c.label }} <small v-if="c.key">{{ catCount[c.key] || 0 }}</small></button>
+        </div>
+        <div class="fp-row">
+          <button class="fp" :class="{on: day === null}" @click="day = null">All days</button>
+          <button v-for="d in days" :key="d.date" class="fp" :class="{on: day === d.date}"
+                  @click="day = day === d.date ? null : d.date" :title="fmtDay(d.date)">Day {{ d.index }}</button>
+          <span class="fp-sep">|</span>
+          <button class="fp" :class="{on: rec === 'yes'}" @click="rec = rec === 'yes' ? '' : 'yes'">Recorded only</button>
+          <button class="fp" :class="{on: rec === 'no'}" @click="rec = rec === 'no' ? '' : 'no'">Not recorded only</button>
+        </div>
+        <div class="fp-row" v-if="trackList.length">
+          <span class="fp-label">Tracks</span>
+          <button v-for="t in trackList" :key="t.name" class="fp track" :class="{on: tracksSel.includes(t.name)}"
+                  :style="{'--tc': t.color}" @click="toggleTrack(t.name)">{{ t.name }}</button>
+          <button v-if="tracksSel.length" class="link" @click="tracksSel = []">reset</button>
+        </div>
+        <div class="filters">
+          <input v-model="search" type="search" placeholder="Search title, speaker, track, room…">
+          <select v-model="filter">
+            <option value="all">Picks: any</option>
+            <option value="mine">I picked (incl. “not going”)</option>
+            <option value="anyone">Picked by anyone</option>
+            <option value="undecided">I haven't decided</option>
+          </select>
+          <select v-model="room">
+            <option value="">All rooms</option>
+            <option v-for="r in rooms" :key="r">{{ r }}</option>
+          </select>
+        </div>
+        <p class="muted fp-count">{{ visible.length }} of {{ events.length }} events</p>
+      </div>
+
+      <p v-if="!events.length" class="empty">
+        <template v-if="!fetchedAt && !scheduleError">Loading the Fahrplan…</template>
+        <template v-else>No events loaded. Check the server log: <code>docker compose logs fahrplan-picker</code></template>
+      </p>
+      <p v-else-if="!visible.length" class="empty">Nothing matches these filters.</p>
+
+      <section v-for="group in grouped" :key="group.key">
+        <h2 class="slot">{{ group.label }}</h2>
+        <article v-for="ev in group.events" :key="ev.id" class="event" :class="'mine-' + (myVote(ev.id) || 'none')">
+          <div class="when">
+            <b>{{ fmtTime(ev.start) }}</b>
+            <span>–{{ fmtTime(ev.end) }}</span>
+            <span class="room">{{ ev.room }}</span>
+          </div>
+          <div class="body">
+            <h3>
+              <a v-if="ev.url" :href="ev.url" target="_blank" rel="noopener">{{ ev.title }}</a>
+              <template v-else>{{ ev.title }}</template>
+            </h3>
+            <p v-if="ev.subtitle" class="subtitle">{{ ev.subtitle }}</p>
+            <p class="meta">
+              <span v-if="ev.persons.length">{{ ev.persons.join(', ') }}</span>
+              <span v-if="ev.track" class="tag track" :style="{'--tc': trackColor(ev.track)}">{{ ev.track }}</span>
+              <span v-if="ev.category !== 'curated'" class="tag">{{ ev.category === 'assembly' ? 'Assembly' : 'Self-organized' }}</span>
+              <span v-if="ev.language" class="tag">{{ ev.language }}</span>
+              <span v-if="ev.recorded === false" class="tag" title="not recorded">no rec</span>
+              <a v-if="watch[ev.id] || media[ev.id]" class="media-link" :class="{ready: media[ev.id]}" :href="mediaUrl(ev)" target="_blank" rel="noopener">{{ media[ev.id] ? '▶ Watch on media.ccc.de' : '🔎 Search on media.ccc.de' }}</a>
+            </p>
+            <p v-if="clashes[ev.id]" class="clash">⚠ Overlaps with your “going”: {{ clashes[ev.id].join(' · ') }}</p>
+            <details v-if="ev.abstract"><summary>Abstract</summary><p class="abstract">{{ ev.abstract }}</p></details>
+            <button v-if="groupByEvent[ev.id]" class="group-btn has small" :class="{unread: groupUnread(groupByEvent[ev.id])}" @click="openGroup(groupByEvent[ev.id].id)">
+              👥 Group · {{ groupByEvent[ev.id].members.length }}<i v-if="groupUnread(groupByEvent[ev.id])" class="gb-dot">{{ groupUnread(groupByEvent[ev.id]) }}</i>
+            </button>
+
+            <div class="others" v-if="othersFor(ev.id).length">
+              <template v-for="s in STATUSES" :key="s.key">
+                <span v-for="v in othersFor(ev.id).filter(v => v.status===s.key)" :key="v.nick"
+                      class="person" :class="s.key" :title="v.nick + ': ' + s.label">
+                  {{ s.icon }} <user-avatar :nick="v.nick" small></user-avatar>{{ v.nick }}
+                </span>
+              </template>
+            </div>
+          </div>
+          <div class="vote">
+            <button v-for="s in STATUSES" :key="s.key" :class="[s.key, {on: myVote(ev.id)===s.key}]"
+                    :title="s.label" @click="vote(ev.id, s.key)">
+              <span>{{ s.icon }}</span><small>{{ s.short }}</small><i v-if="count(ev.id, s.key)">{{ count(ev.id, s.key) }}</i>
+            </button>
+            <button class="later" :class="{on: watch[ev.id]}" title="Watch later – I'll tell you when the recording is on media.ccc.de" @click="toggleWatch(ev.id)"><span>📺</span><small>Later</small></button>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <!-- people view -->
+    <!-- timeline view -->
+    <main v-else-if="view==='timeline'" class="timeline">
+      <div class="toolbar">
+        <div class="days">
+          <button v-for="d in days" :key="d.date" :class="{active: tlDayValue===d.date}" @click="tlDay=d.date">
+            Day {{ d.index }} <small>{{ fmtDay(d.date) }}</small>
+          </button>
+        </div>
+        <div class="tl-people">
+          <span class="muted">Compare with:</span>
+          <button v-for="u in users.filter(u => u.nick !== me)" :key="u.nick" class="tl-pick"
+                  :class="{on: tlIsSelected(u.nick)}" :style="{'--c': color(u.nick)}" @click="tlToggle(u.nick)">
+            <span class="dot"></span>{{ u.nick }}
+          </button>
+          <button class="link" @click="tlSetAll(true)">all</button>
+          <button class="link" @click="tlSetAll(false)">none</button>
+          <label class="tl-check"><input type="checkbox" v-model="tlShowNo"> show “not going”</label>
+        </div>
+        <div class="tl-legend muted">
+          <span><i class="lg going"></i> going</span>
+          <span><i class="lg thinking"></i> thinking</span>
+          <span v-if="tlShowNo"><i class="lg not_going"></i> not going</span>
+          <span><i class="lg band"></i> your plan</span>
+          <span>🤝 same pick as you</span>
+          <span>⚡ clashes with your plan</span>
+        </div>
+      </div>
+
+      <p v-if="!tlRange" class="empty">No events on this day.</p>
+      <div v-else class="tl-wrap">
+        <div class="tl" :style="{width: (TL_LABEL + tlWidth) + 'px'}">
+          <div class="tl-axis">
+            <div class="tl-name"></div>
+            <div class="tl-track axis" :style="{width: tlWidth + 'px'}">
+              <span v-for="h in tlHours" :key="h.t" :style="{left: h.x + 'px'}">{{ h.label }}</span>
+            </div>
+          </div>
+          <div v-for="lane in tlLanes" :key="lane.nick" class="tl-lane" :class="{me: lane.nick === me}">
+            <div class="tl-name" :style="{'--c': color(lane.nick)}">
+              <user-avatar :nick="lane.nick"></user-avatar>
+              <div>
+                <b>{{ lane.nick }}</b><small v-if="lane.nick === me"> (you)</small>
+                <div class="tl-stats" v-if="lane.nick !== me">
+                  <span title="same picks as you">🤝 {{ lane.same }}</span>
+                  <span title="clashes with your plan">⚡ {{ lane.clash }}</span>
+                </div>
+                <div class="tl-stats" v-else>{{ lane.items.length }} picks</div>
+              </div>
+            </div>
+            <div class="tl-track" :style="{width: tlWidth + 'px', height: (lane.rows * TL_ROW + 10) + 'px'}">
+              <div v-for="b in tlMyBands" :key="'b' + b.id" class="tl-band" :class="b.status"
+                   :style="{left: b.x + 'px', width: b.w + 'px'}"></div>
+              <div v-if="!lane.items.length" class="tl-none muted">no picks this day</div>
+              <button v-for="it in lane.items" :key="it.ev.id" class="tl-block"
+                      :class="[it.status, {same: it.same, clash: it.clash, sel: tlSel === it.ev.id}]"
+                      :style="{left: it.x + 'px', width: it.w + 'px', top: (5 + it.row * TL_ROW) + 'px', '--c': color(lane.nick)}"
+                      :title="fmtTime(it.ev.start) + '–' + fmtTime(it.ev.end) + ' · ' + it.ev.room + '\n' + it.ev.title"
+                      @click="tlSel = tlSel === it.ev.id ? null : it.ev.id">
+                <span class="tl-flag" v-if="it.same">🤝</span><span class="tl-flag" v-if="it.clash">⚡</span><span class="tl-flag" v-if="groupByEvent[it.ev.id]">👥</span>
+                <b>{{ fmtTime(it.ev.start) }}</b> {{ it.ev.title }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="tlSelEvent" class="event tl-detail" :class="'mine-' + (myVote(tlSelEvent.id) || 'none')">
+        <div class="when">
+          <b>{{ fmtTime(tlSelEvent.start) }}</b><span>–{{ fmtTime(tlSelEvent.end) }}</span>
+          <span class="room">{{ tlSelEvent.room }}</span>
+        </div>
+        <div class="body">
+          <h3><a v-if="tlSelEvent.url" :href="tlSelEvent.url" target="_blank" rel="noopener">{{ tlSelEvent.title }}</a>
+            <template v-else>{{ tlSelEvent.title }}</template></h3>
+          <p class="meta"><span v-if="tlSelEvent.persons.length">{{ tlSelEvent.persons.join(', ') }}</span>
+            <span v-if="tlSelEvent.track" class="tag">{{ tlSelEvent.track }}</span>
+            <a v-if="watch[tlSelEvent.id] || media[tlSelEvent.id]" class="media-link" :class="{ready: media[tlSelEvent.id]}" :href="mediaUrl(tlSelEvent)" target="_blank" rel="noopener">{{ media[tlSelEvent.id] ? '▶ Watch on media.ccc.de' : '🔎 Search on media.ccc.de' }}</a></p>
+          <p v-if="clashes[tlSelEvent.id]" class="clash">⚠ Overlaps with your “going”: {{ clashes[tlSelEvent.id].join(' · ') }}</p>
+          <div class="others" v-if="othersFor(tlSelEvent.id).length">
+            <template v-for="s in STATUSES" :key="s.key">
+              <span v-for="v in othersFor(tlSelEvent.id).filter(v => v.status===s.key)" :key="v.nick"
+                    class="person" :class="s.key">{{ s.icon }} <user-avatar :nick="v.nick" small></user-avatar>{{ v.nick }}</span>
+            </template>
+          </div>
+          <div class="tl-group-row">
+          <button class="group-btn" :class="{has: groupByEvent[tlSelEvent.id], unread: groupByEvent[tlSelEvent.id] && groupUnread(groupByEvent[tlSelEvent.id])}" @click="openGroupFor(tlSelEvent.id)">
+            👥 <template v-if="groupByEvent[tlSelEvent.id]">Group · {{ groupByEvent[tlSelEvent.id].members.length }}<i v-if="groupUnread(groupByEvent[tlSelEvent.id])" class="gb-dot">{{ groupUnread(groupByEvent[tlSelEvent.id]) }}</i></template><template v-else>Create group</template>
+          </button>
+            <small class="muted" v-if="!groupByEvent[tlSelEvent.id]">Chat &amp; shared notes for this talk</small>
+          </div>
+        </div>
+        <div class="vote">
+          <button v-for="s in STATUSES" :key="s.key" :class="[s.key, {on: myVote(tlSelEvent.id)===s.key}]"
+                  :title="s.label" @click="vote(tlSelEvent.id, s.key)">
+            <span>{{ s.icon }}</span><small>{{ s.short }}</small><i v-if="count(tlSelEvent.id, s.key)">{{ count(tlSelEvent.id, s.key) }}</i>
+          </button>
+            <button class="later" :class="{on: watch[tlSelEvent.id]}" title="Watch later – I'll tell you when the recording is on media.ccc.de" @click="toggleWatch(tlSelEvent.id)"><span>📺</span><small>Later</small></button>
+        </div>
+      </div>
+      <p v-else-if="tlRange" class="muted tl-hint">Click a block to see details and set your own pick.</p>
+    </main>
+
+    <!-- settings view -->
+    <main v-else-if="view==='settings'" class="settings">
+      <div class="settings-row signed-in">
+        <user-avatar :nick="me" big></user-avatar>
+        <span>Signed in as <b>{{ me }}</b></span>
+        <button class="chip" @click="logout">Switch user</button>
+      </div>
+      <h2>Profile picture</h2>
+      <div class="av-editor">
+        <div class="av-side">
+          <div class="av-preview">
+            <img v-if="av.preview" :src="av.preview" alt="preview">
+            <user-avatar v-else :nick="me" huge></user-avatar>
+          </div>
+          <small class="muted">{{ av.preview ? 'Preview – not saved yet' : 'Current picture' }}</small>
+          <div class="av-actions">
+            <button class="primary" :disabled="!av.preview || av.busy" @click="saveAvatar">Save</button>
+            <button v-if="av.preview" class="chip" @click="av.preview = null">Cancel</button>
+            <button v-else-if="avatarUrl(me)" class="chip" :disabled="av.busy" @click="removeAvatar">Remove</button>
+          </div>
+          <p v-if="av.error" class="err">{{ av.error }}</p>
+          <p v-if="av.saved" class="av-ok">✓ Saved</p>
+        </div>
+
+        <div class="av-main">
+          <div class="av-tabs">
+            <button :class="{active: av.mode === 'create'}" @click="av.mode = 'create'; renderAvatar()">🎨 Create</button>
+            <button :class="{active: av.mode === 'upload'}" @click="av.mode = 'upload'">📁 Upload</button>
+            <button :class="{active: av.mode === 'url'}" @click="av.mode = 'url'">🔗 From link</button>
+          </div>
+
+          <template v-if="av.mode === 'create'">
+            <div class="av-kind">
+              <label><input type="radio" value="emoji" v-model="av.kind" @change="renderAvatar"> Emoji</label>
+              <label><input type="radio" value="kirby" v-model="av.kind" @change="renderAvatar"> Kirby</label>
+            </div>
+            <div v-if="av.kind === 'emoji'" class="av-grid">
+              <button v-for="e in EMOJIS" :key="e" class="av-cell" :class="{on: av.emoji === e}" @click="av.emoji = e; renderAvatar()">{{ e }}</button>
+              <input class="av-custom" v-model="av.emoji" maxlength="16" placeholder="any emoji" @input="renderAvatar" title="Type or paste any emoji">
+            </div>
+            <div v-else class="av-grid">
+              <button v-for="k in KIRBYS" :key="k" class="av-cell kirby" :class="{on: av.kirby === k}" @click="av.kirby = k; renderAvatar()">
+                <img :src="'/themes/kirby/avatars/' + k + '.png'" :alt="k">
+              </button>
+            </div>
+          </template>
+
+          <template v-else-if="av.mode === 'upload'">
+            <label class="av-drop" @dragover.prevent @drop.prevent="onAvatarFile($event.dataTransfer.files[0])">
+              <input type="file" accept="image/*" @change="onAvatarFile($event.target.files[0])" hidden>
+              <span>📷 Choose a picture or drop it here</span>
+              <small class="muted">It is cropped to a square and scaled down to 256×256 px in your browser.</small>
+            </label>
+          </template>
+
+          <template v-else>
+            <form class="av-url" @submit.prevent="loadAvatarUrl">
+              <input v-model="av.url" type="url" placeholder="https://example.org/picture.png" required>
+              <button class="primary" :disabled="av.busy">{{ av.busy ? 'Loading…' : 'Load' }}</button>
+            </form>
+            <small class="muted">Paste a link to a PNG, JPEG, WebP or GIF image (max. 5 MB).</small>
+          </template>
+
+          <div v-if="av.mode !== 'create' && av.source" class="av-zoom">
+            <span class="muted">Zoom</span>
+            <input type="range" min="1" max="3" step="0.05" v-model.number="av.zoom" @input="renderAvatar">
+          </div>
+
+          <div class="av-colors">
+            <span class="muted">Background</span>
+            <button v-for="c in AV_COLORS" :key="c" class="av-color" :class="{on: av.bg === c}" :style="{background: c}" @click="av.bg = c; renderAvatar()" :title="c"></button>
+            <input type="color" v-model="av.bg" @input="renderAvatar" title="Custom colour">
+          </div>
+        </div>
+      </div>
+
+      <h2>Splash texts</h2>
+      <div class="splash-admin">
+        <p class="muted">The yellow text next to the logo, like in Minecraft. Suggest your own – once
+          {{ splashData.needed }} other {{ splashData.needed === 1 ? 'person votes' : 'people vote' }} 👍 (counting 👍 minus 👎) it joins the rotation for everyone.</p>
+        <form class="splash-form" @submit.prevent="suggestSplash">
+          <input v-model="splashInput" maxlength="40" placeholder="Your splash text…">
+          <button class="primary" :disabled="splashInput.trim().length < 2">Suggest</button>
+        </form>
+        <div v-if="splashInput.trim()" class="splash-preview"><span class="splash static">{{ splashInput.trim() }}</span></div>
+        <p v-if="splashErr" class="err">{{ splashErr }}</p>
+        <p v-if="splashMsg" class="av-ok">{{ splashMsg }}</p>
+
+        <template v-if="pendingSplashes.length">
+          <h3>Waiting for votes</h3>
+          <ul class="splash-list">
+            <li v-for="sp in pendingSplashes" :key="sp.id" :class="{mine: sp.mine, open: sp.open}">
+              <span class="splash static small">{{ sp.text }}</span>
+              <span class="sp-meta"><user-avatar :nick="sp.author" small></user-avatar>{{ sp.author }}</span>
+              <span class="sp-progress" :title="sp.up + ' 👍 / ' + sp.down + ' 👎'">
+                <i :style="{width: Math.max(0, Math.min(100, (sp.up - sp.down) / splashData.needed * 100)) + '%'}"></i>
+                <small>{{ sp.up - sp.down }}/{{ splashData.needed }}</small>
+              </span>
+              <span class="sp-actions">
+                <template v-if="!sp.mine">
+                  <button class="sp-vote" :class="{on: sp.myVote === 1}" @click="voteSplash(sp, 1)" title="Yes, add it">👍 {{ sp.up }}</button>
+                  <button class="sp-vote down" :class="{on: sp.myVote === -1}" @click="voteSplash(sp, -1)" title="No">👎 {{ sp.down }}</button>
+                </template>
+                <button v-else class="link" @click="withdrawSplash(sp)">withdraw</button>
+              </span>
+            </li>
+          </ul>
+        </template>
+
+        <h3>In rotation <small class="muted">({{ approvedSplashes.length }})</small></h3>
+        <div class="splash-chips">
+          <button v-for="sp in approvedSplashes" :key="sp.id" class="chip" :class="{on: splash === sp.text}" @click="splash = sp.text" :title="'by ' + sp.author">{{ sp.text }}</button>
+        </div>
+      </div>
+
+      <h2 id="ask-settings">Clippy's questions</h2>
+      <div class="settings-row ask-row" :class="{off: !askPrefs.enabled}">
+        <div class="install-text">
+          <label class="ask-master"><input type="checkbox" v-model="askPrefs.enabled" @change="saveAskPrefs">
+            <b>Clippy asks me about my plans</b></label>
+          <small class="muted">On congress days, so the crew knows what you're up to. A question is skipped if you've already shared that part of your plans.</small>
+          <div class="ask-list">
+            <label v-for="q in ASK_QUESTIONS" :key="q.key" class="ask-item" :class="{off: !askPrefs[q.key].on}">
+              <input type="checkbox" v-model="askPrefs[q.key].on" :disabled="!askPrefs.enabled" @change="saveAskPrefs">
+              <span class="ask-text"><b>{{ q.icon }} {{ q.name }}</b><small class="muted">“{{ q.text }}”</small></span>
+              <span class="ask-time">at <input type="time" v-model="askPrefs[q.key].time" :disabled="!askPrefs.enabled || !askPrefs[q.key].on" @change="saveAskPrefs"></span>
+            </label>
+          </div>
+          <label class="ask-push"><input type="checkbox" v-model="askPrefs.push" :disabled="!askPrefs.enabled" @change="saveAskPrefs">
+            also as push notification <small class="muted">{{ notif.subscribed ? '' : '(turn on notifications below)' }}</small></label>
+          <p v-if="askSaved" class="av-ok">✓ Saved</p>
+        </div>
+        <button class="chip" @click="resetAskPrefs" title="Back to 9:00 / 12:00 / 17:30, all on">Reset</button>
+      </div>
+
+      <h2>Notifications</h2>
+      <div class="settings-row notif-row">
+        <div class="install-text">
+          <b>Remind me before my next talk</b>
+          <small class="muted" v-if="!notif.supported && isIos && !installed">On iPhone/iPad notifications only work in the installed app: add it to your home screen (see below), open it from there and come back here.</small>
+          <small class="muted" v-else-if="!notif.supported && !secure">Notifications need <b>https://</b> (see README).</small>
+          <small class="muted" v-else-if="!notif.supported">This browser doesn't support push notifications.</small>
+          <small class="muted" v-else-if="notif.permission === 'denied'">Notifications are blocked for this site – allow them in your browser/system settings.</small>
+          <small class="muted" v-else-if="notif.subscribed">On for this device ✓ – you get a notification with room and walking time {{ notif.lead }} minutes before each talk you're going to.</small>
+          <small class="muted" v-else>Get a notification with the room and walking time a few minutes before each talk you're going to – even when the app is closed.</small>
+          <div class="notif-opts" v-if="notif.supported">
+            <label>Notify <select v-model.number="notif.lead" @change="saveNotifPrefs">
+              <option v-for="m in [3, 5, 10, 15, 20]" :key="m" :value="m">{{ m }} min</option></select> before</label>
+            <label><input type="checkbox" v-model="notif.includeThinking" @change="saveNotifPrefs"> also for 🤔 “thinking”</label>
+          </div>
+          <p v-if="notif.error" class="err">{{ notif.error }}</p>
+          <p v-if="notif.msg" class="av-ok">{{ notif.msg }}</p>
+        </div>
+        <div class="notif-buttons">
+          <button v-if="notif.supported && !notif.subscribed" class="primary" :disabled="notif.busy || notif.permission === 'denied'" @click="enableNotifications">Enable</button>
+          <template v-if="notif.subscribed">
+            <button class="chip" :disabled="notif.busy" @click="testNotification">Send test</button>
+            <button class="chip" :disabled="notif.busy" @click="disableNotifications">Turn off</button>
+          </template>
+          <button class="chip" @click="openNext()">Show next up</button>
+        </div>
+      </div>
+
+      <h2>App</h2>
+      <div class="settings-row install-row">
+        <img src="/icons/logo-192.png" alt="" width="40" height="40">
+        <div class="install-text">
+          <b>Add “Mays 40c3 Planer” to your home screen</b>
+          <small class="muted" v-if="installed">Already running as an installed app. ✓</small>
+          <small class="muted" v-else-if="installPrompt">Install it like an app: own icon, full screen, works offline with the last loaded data.</small>
+          <small class="muted" v-else-if="isIos">On iPhone/iPad: tap <b>Share</b> <span aria-hidden="true">⎋</span> in Safari, then <b>“Add to Home Screen”</b>.</small>
+          <small class="muted" v-else-if="!secure">Installing needs <b>https://</b>. This page is opened via plain http, so the browser won't offer it (see README).</small>
+          <small class="muted" v-else>Use your browser menu → <b>“Install app”</b> / <b>“Add to Home screen”</b>.</small>
+        </div>
+        <button v-if="installPrompt && !installed" class="primary" @click="install">Install</button>
+      </div>
+
+      <h2>Theme</h2>
+      <p class="muted">Saved in this browser.</p>
+      <div class="theme-grid">
+        <button v-for="t in THEMES" :key="t.key" class="theme-card" :class="{on: theme === t.key}" @click="theme = t.key">
+          <div class="theme-preview" :style="{background: t.p.bg}">
+            <div class="tp-bar" :style="{background: t.p.bar}"></div>
+            <div class="tp-chips"><i :style="{borderColor: t.p.chip}"></i><i :style="{borderColor: t.p.chip, background: t.p.on}"></i><i :style="{borderColor: t.p.chip}"></i></div>
+            <div class="tp-card" :style="{background: t.p.panel, borderColor: t.p.accent}"></div>
+            <img v-if="t.img" :src="t.img" alt="">
+          </div>
+          <div class="theme-meta">
+            <span v-if="theme === t.key" class="check">✓</span>
+            <b>{{ t.name }}</b><small>{{ t.desc }}</small>
+          </div>
+        </button>
+      </div>
+      <label class="settings-row">
+        <input type="checkbox" v-model="motionOn">
+        <span>Background animations <small class="muted">(matrix rain, neon grid, running Kirby…)</small></span>
+      </label>
+    </main>
+
+    <!-- crew view: everyone's plans for the day + crew events -->
+    <main v-else-if="view==='crew'" class="crew">
+      <div class="toolbar">
+        <div class="days">
+          <button v-for="d in crewDays" :key="d.date" :class="{active: crew.day === d.date}" @click="loadCrew(d.date)">
+            {{ d.label }} <small>{{ fmtDay(d.date) }}</small>
+          </button>
+        </div>
+      </div>
+
+      <section class="crew-mine">
+        <div class="cm-head">
+          <user-avatar :nick="me" big></user-avatar>
+          <div><b>My plans</b><small class="muted"> · {{ crewDayLabel }}</small></div>
+          <button class="primary" @click="openStatus()">{{ myStatus ? 'Edit' : 'Share my plans' }}</button>
+        </div>
+        <div v-if="myStatus" class="status-lines">
+          <p v-if="myStatus.food">🍜 {{ myStatus.food }}</p>
+          <p v-if="myStatus.booths">🎪 {{ myStatus.booths }}</p>
+          <p v-if="myStatus.evening">🌙 {{ myStatus.evening }}</p>
+          <p v-if="myStatus.note">💬 {{ myStatus.note }}</p>
+        </div>
+        <p v-else class="muted">Tell the others where you'll eat, which assemblies &amp; booths you want to visit and what you're up to tonight.</p>
+      </section>
+
+      <h2>Crew events <button class="chip" @click="openMeetupForm()">＋ Propose an event</button></h2>
+      <p v-if="!crewMeetupsOfDay.length" class="muted">No crew events {{ crew.day === crew.today ? 'today' : 'on this day' }} yet. Propose one – a food run, a booth tour, a late-night session…</p>
+      <div class="meetups">
+        <article v-for="m in crewMeetupsOfDay" :key="m.id" class="meetup" :id="'meetup-' + m.id" :class="{joined: isMember(m), flash: highlightMeetup === m.id}">
+          <div class="mu-when"><b>{{ fmtTime(m.start) }}</b><span>–{{ fmtTime(m.end) }}</span></div>
+          <div class="mu-body">
+            <h3>{{ m.title }}</h3>
+            <p class="meta"><span v-if="m.location">📍 {{ m.location }}</span><span>by <user-avatar :nick="m.createdBy" small></user-avatar>{{ m.createdBy }}</span></p>
+            <p v-if="m.description" class="mu-desc">{{ m.description }}</p>
+            <div class="mu-members">
+              <span v-for="n in m.members" :key="n" class="person going"><user-avatar :nick="n" small></user-avatar>{{ n }}</span>
+            </div>
+          </div>
+          <div class="mu-actions">
+            <button v-if="!isMember(m)" class="primary" @click="joinMeetup(m.id, true)">🙋 Join</button>
+            <button v-else-if="m.createdBy.toLowerCase() !== me.toLowerCase()" class="chip" @click="joinMeetup(m.id, false)">Leave</button>
+            <button v-if="m.createdBy.toLowerCase() === me.toLowerCase()" class="chip" @click="cancelMeetup(m)">Cancel event</button>
+          </div>
+        </article>
+      </div>
+
+      <h2>What the crew is up to</h2>
+      <div class="crew-grid">
+        <div v-for="st in crew.statuses.filter(x => x.nick.toLowerCase() !== me.toLowerCase())" :key="st.nick" class="crew-card">
+          <h3><user-avatar :nick="st.nick" big></user-avatar>{{ st.nick }} <small class="muted">{{ fmtAgo(Date.parse(st.updatedAt)) }}</small></h3>
+          <div class="status-lines">
+            <p v-if="st.food">🍜 {{ st.food }}</p>
+            <p v-if="st.booths">🎪 {{ st.booths }}</p>
+            <p v-if="st.evening">🌙 {{ st.evening }}</p>
+            <p v-if="st.note">💬 {{ st.note }}</p>
+          </div>
+        </div>
+      </div>
+      <p v-if="crewSilent.length" class="muted crew-silent">No plans posted yet: {{ crewSilent.join(', ') }}</p>
+    </main>
+
+    <main v-else class="people">
+      <div class="person-card" v-for="u in users" :key="u.nick">
+        <h3><user-avatar :nick="u.nick" big></user-avatar>{{ u.nick }}
+          <small v-if="u.nick===me">(you)</small></h3>
+        <template v-for="s in STATUSES" :key="s.key">
+          <details v-if="picksOf(u.nick, s.key).length" class="pick-group">
+            <summary :class="s.key">{{ s.icon }} {{ s.label }} <b>{{ picksOf(u.nick, s.key).length }}</b></summary>
+            <ul>
+              <li v-for="ev in picksOf(u.nick, s.key)" :key="ev.id">
+                <span class="muted pk-when">Day {{ ev.dayIndex }} {{ fmtTime(ev.start) }}</span>
+                <button class="pk-title" @click="openNext(ev.id)" :title="'Open “' + ev.title + '”'">{{ ev.title }}</button>
+                <span v-if="u.nick !== me && myVote(ev.id)" class="pk-mine" :title="'You: ' + STATUSES.find(x => x.key === myVote(ev.id)).label">{{ STATUSES.find(x => x.key === myVote(ev.id)).icon }}</span>
+              </li>
+            </ul>
+          </details>
+        </template>
+        <p v-if="!votesBy[u.nick]" class="muted">No picks yet.</p>
+      </div>
+    </main>
+
+    <!-- "next up" card (opened from a notification, the header chip or Settings) -->
+    <div v-if="nextOpen" class="modal-backdrop" @click.self="nextOpen = false" @keydown.esc="nextOpen = false">
+      <div class="next-card" role="dialog" aria-label="Next talk">
+        <button class="nx-close" @click="nextOpen = false" aria-label="Close">✕</button>
+        <p v-if="!nextCard" class="muted">Loading…</p>
+        <template v-else-if="!nextCard.event">
+          <h3>Nothing coming up</h3>
+          <p class="muted">Mark talks as ✅ Going (or 🤔 if you enabled that) and they show up here.</p>
+        </template>
+        <template v-else>
+          <div class="nx-when" :class="{soon: nxMin <= notif.lead && nxMin >= 0}">
+            <span>{{ nxMin > 0 ? 'Starts in ' + fmtDuration(nxMin) : nxMin > -nxDur ? 'Running now' : 'Finished' }}</span>
+            <small>{{ fmtDayShort(nextCard.event.start) }} · {{ fmtTime(nextCard.event.start) }}–{{ fmtTime(nextCard.event.end) }}</small>
+          </div>
+          <h3>{{ nextCard.event.title }}</h3>
+          <p v-if="nextCard.event.subtitle" class="subtitle">{{ nextCard.event.subtitle }}</p>
+
+          <div class="nx-grid">
+            <div class="nx-box">
+              <span class="nx-ico">📍</span>
+              <div><b>{{ nextCard.event.room }}</b><small v-if="nextCard.event.location">{{ nextCard.event.location }}</small></div>
+            </div>
+            <div class="nx-box">
+              <span class="nx-ico">🚶</span>
+              <div v-if="nextCard.walkMin === 0"><b>Same room</b><small>stay seated after “{{ nextCard.from.title }}”</small></div>
+              <div v-else-if="nextCard.walkMin != null"><b>~{{ nextCard.walkMin }} min walk</b><small>from {{ nextCard.from.room }}{{ nextCard.from.location ? ' (' + nextCard.from.location + ')' : '' }}</small></div>
+              <div v-else-if="nextCard.from"><b>Walk time unknown</b><small>from {{ nextCard.from.room }}</small></div>
+              <div v-else><b>Walk time unknown</b><small>no talk of yours before this one</small></div>
+            </div>
+          </div>
+          <p v-if="leaveHint" class="nx-leave" :class="leaveHint.cls">{{ leaveHint.text }}</p>
+
+          <p class="meta">
+            <span v-if="nextCard.event.persons.length">🎤 {{ nextCard.event.persons.join(', ') }}</span>
+            <span v-if="nextCard.event.track" class="tag track" :style="{'--tc': trackColor(nextCard.event.track)}">{{ nextCard.event.track }}</span>
+            <span v-if="nextCard.event.language" class="tag">{{ nextCard.event.language }}</span>
+            <a v-if="watch[nextCard.event.id] || media[nextCard.event.id]" class="media-link" :class="{ready: media[nextCard.event.id]}" :href="mediaUrl(nextCard.event)" target="_blank" rel="noopener">{{ media[nextCard.event.id] ? '▶ Watch on media.ccc.de' : '🔎 Search on media.ccc.de' }}</a>
+          </p>
+          <div v-if="nextCard.friendsGoing.length" class="nx-friends">
+            <span class="muted">Also going:</span>
+            <span v-for="n in nextCard.friendsGoing" :key="n" class="person going"><user-avatar :nick="n" small></user-avatar>{{ n }}</span>
+          </div>
+          <details v-if="nextCard.event.abstract"><summary>Abstract</summary><p class="abstract">{{ nextCard.event.abstract }}</p></details>
+          <p v-if="nextCard.after" class="nx-after muted">Then: <b>{{ fmtTime(nextCard.after.start) }}</b> {{ nextCard.after.title }} · {{ nextCard.after.room }}</p>
+
+          <div class="nx-actions">
+            <div class="vote">
+              <button v-for="st in STATUSES" :key="st.key" :class="[st.key, {on: myVote(nextCard.event.id)===st.key}]" :title="st.label" @click="vote(nextCard.event.id, st.key)">
+                <span>{{ st.icon }}</span><small>{{ st.short }}</small>
+              </button>
+            <button class="later" :class="{on: watch[nextCard.event.id]}" title="Watch later – I'll tell you when the recording is on media.ccc.de" @click="toggleWatch(nextCard.event.id)"><span>📺</span><small>Later</small></button>
+            </div>
+<button class="group-btn" :class="{has: groupByEvent[nextCard.event.id], unread: groupByEvent[nextCard.event.id] && groupUnread(groupByEvent[nextCard.event.id])}" @click="openGroupFor(nextCard.event.id)">
+            👥 <template v-if="groupByEvent[nextCard.event.id]">Group · {{ groupByEvent[nextCard.event.id].members.length }}<i v-if="groupUnread(groupByEvent[nextCard.event.id])" class="gb-dot">{{ groupUnread(groupByEvent[nextCard.event.id]) }}</i></template><template v-else>Create group</template>
+          </button>
+                        <a v-if="nextCard.event.url" class="chip" :href="nextCard.event.url" target="_blank" rel="noopener">Talk page ↗</a>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- group for a talk: members, chat, shared notes -->
+    <div v-if="group.open" class="modal-backdrop" @click.self="closeGroup">
+      <div class="next-card group-card" role="dialog" aria-label="Group">
+        <button class="nx-close" @click="closeGroup" aria-label="Close">✕</button>
+        <p v-if="!group.data" class="muted">Loading…</p>
+        <template v-else>
+          <div class="gc-head">
+            <small class="muted">👥 Group for</small>
+            <h3>{{ group.event ? group.event.title : 'Talk' }}</h3>
+            <small v-if="group.event" class="muted">{{ fmtDayShort(group.event.start) }} · {{ fmtTime(group.event.start) }}–{{ fmtTime(group.event.end) }} · {{ group.event.room }}</small>
+          </div>
+          <div class="gc-members">
+            <span v-for="n in group.data.members" :key="n" class="person going"><user-avatar :nick="n" small></user-avatar>{{ n }}</span>
+            <button v-if="!groupIsMember" class="primary" @click="joinGroup(true)">🙋 Join group</button>
+            <button v-else class="link" @click="joinGroup(false)">leave</button>
+          </div>
+          <div class="gc-tabs">
+            <button :class="{active: group.tab === 'chat'}" @click="group.tab = 'chat'; scrollChat()">💬 Chat <b>{{ group.data.messages.length }}</b></button>
+            <button :class="{active: group.tab === 'notes'}" @click="group.tab = 'notes'">📝 Notes <b>{{ group.data.notes.length }}</b></button>
+          </div>
+
+          <div v-if="group.tab === 'chat'" class="gc-chat">
+            <div class="gc-messages" ref="chatList">
+              <p v-if="!group.data.messages.length" class="muted gc-empty">No messages yet. Say hi! 👋</p>
+              <div v-for="(m, i) in group.data.messages" :key="m.id" class="gc-msg" :class="{mine: m.nick.toLowerCase() === me.toLowerCase(), cont: i && group.data.messages[i-1].nick === m.nick}">
+                <user-avatar v-if="!(i && group.data.messages[i-1].nick === m.nick)" :nick="m.nick" small></user-avatar>
+                <div class="gc-bubble">
+                  <small v-if="!(i && group.data.messages[i-1].nick === m.nick)"><b>{{ m.nick }}</b> {{ fmtClock(m.createdAt) }}</small>
+                  <p>{{ m.text }}</p>
+                </div>
+              </div>
+            </div>
+            <form v-if="groupIsMember" class="gc-input" @submit.prevent="sendGroupMessage">
+              <textarea v-model="group.chatInput" rows="1" maxlength="1000" placeholder="Message…" @keydown.enter.exact.prevent="sendGroupMessage"></textarea>
+              <button class="primary" :disabled="!group.chatInput.trim()">Send</button>
+            </form>
+            <p v-else class="muted gc-join-hint">Join the group to chat.</p>
+          </div>
+
+          <div v-else class="gc-notes">
+            <p v-if="!group.data.notes.length" class="muted gc-empty">No notes yet – slides, questions for the Q&amp;A, links, key takeaways…</p>
+            <div v-for="n in group.data.notes" :key="n.id" class="gc-note">
+              <div class="gn-head"><user-avatar :nick="n.nick" small></user-avatar><b>{{ n.nick }}</b>
+                <small class="muted">{{ fmtAgo(Date.parse(n.updatedAt)) }}{{ n.updatedAt !== n.createdAt ? ' (edited)' : '' }}</small>
+                <span v-if="n.nick.toLowerCase() === me.toLowerCase() && group.editId !== n.id" class="gn-actions">
+                  <button class="link" @click="group.editId = n.id; group.editText = n.text">edit</button>
+                  <button class="link" @click="deleteGroupNote(n)">delete</button>
+                </span>
+              </div>
+              <template v-if="group.editId === n.id">
+                <textarea v-model="group.editText" rows="4" maxlength="2000"></textarea>
+                <div class="gn-edit"><button class="chip" @click="group.editId = null">Cancel</button><button class="primary" @click="saveGroupNote(n)">Save</button></div>
+              </template>
+              <p v-else>{{ n.text }}</p>
+            </div>
+            <form v-if="groupIsMember" class="gc-note-add" @submit.prevent="addGroupNote">
+              <textarea v-model="group.noteInput" rows="3" maxlength="2000" placeholder="Add a note for everyone in the group…"></textarea>
+              <button class="primary" :disabled="!group.noteInput.trim()">Add note</button>
+            </form>
+            <p v-else class="muted gc-join-hint">Join the group to add notes.</p>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- setup: install the app + turn on notifications (asked on every visit until done, unless "don't ask again") -->
+    <div v-if="setup.open" class="modal-backdrop" @click.self="setupLater">
+      <div class="next-card setup-card" role="dialog" aria-label="Set up the app">
+        <button class="nx-close" @click="setupLater" aria-label="Close">✕</button>
+        <h3>📎 Two quick things, {{ me }}</h3>
+        <p class="muted">So you never miss a talk or a crew plan during the congress.</p>
+
+        <div class="setup-item" :class="{done: installed}" v-if="setupNeedsInstall || installed">
+          <span class="si-ico">📲</span>
+          <div class="si-text">
+            <b>Install the app</b>
+            <small v-if="installed">Done – you're using the installed app. ✓</small>
+            <small v-else-if="installPrompt">Own icon on your home screen, opens full-screen, works offline.</small>
+            <small v-else-if="isIos">In Safari tap <b>Share</b> ⎋ and then <b>“Add to Home Screen”</b>. Open the app from there afterwards.</small>
+            <small v-else>Use your browser menu → <b>“Install app”</b> / <b>“Add to Home screen”</b>.</small>
+          </div>
+          <button v-if="!installed && installPrompt" class="primary" @click="install">Install</button>
+          <span v-else-if="installed" class="si-check">✓</span>
+        </div>
+
+        <div class="setup-item" :class="{done: notif.subscribed}" v-if="setupNeedsNotif || notif.subscribed">
+          <span class="si-ico">🔔</span>
+          <div class="si-text">
+            <b>Turn on notifications</b>
+            <small v-if="notif.subscribed">Done – reminders and crew news will reach you. ✓</small>
+            <small v-else-if="isIos && !installed">On iPhone/iPad this works in the installed app: install it first, then open it from your home screen.</small>
+            <small v-else>Reminders a few minutes before your talks (with room &amp; walking time), crew plans and events.</small>
+            <small v-if="notif.error" class="err">{{ notif.error }}</small>
+          </div>
+          <button v-if="!notif.subscribed && notif.supported && !(isIos && !installed)" class="primary" :disabled="notif.busy" @click="enableNotifications().then(setupCheckDone)">Enable</button>
+          <span v-else-if="notif.subscribed" class="si-check">✓</span>
+        </div>
+
+        <div class="setup-foot">
+          <label><input type="checkbox" v-model="setup.never"> Don't ask again</label>
+          <button class="chip" @click="setupLater">{{ setupAllDone ? 'Close' : 'Later' }}</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- status form -->
+    <div v-if="statusForm.open" class="modal-backdrop" @click.self="statusForm.open = false">
+      <form class="next-card form-card" @submit.prevent="saveStatus">
+        <button type="button" class="nx-close" @click="statusForm.open = false" aria-label="Close">✕</button>
+        <h3>What are you up to {{ statusForm.day === crew.today ? 'today' : 'on ' + fmtDay(statusForm.day) }}?</h3>
+        <p class="muted">The crew gets a notification when you share this.</p>
+        <label>🍜 Food <input v-model="statusForm.food" maxlength="140" placeholder="e.g. Ramen near the station at 13:00" data-f="food"></label>
+        <label>🎪 Assemblies &amp; booths <input v-model="statusForm.booths" maxlength="200" placeholder="e.g. Hardware Hacking Area, CCC Village" data-f="booths"></label>
+        <label>🌙 Tonight <input v-model="statusForm.evening" maxlength="140" placeholder="e.g. Lightning talks, then dancing" data-f="evening"></label>
+        <label>💬 Anything else <input v-model="statusForm.note" maxlength="200" placeholder="e.g. Looking for someone to solder with" data-f="note"></label>
+        <p v-if="statusForm.error" class="err">{{ statusForm.error }}</p>
+        <div class="form-actions">
+          <button type="button" class="chip" @click="statusForm.open = false; openMeetupForm()">＋ Propose an event instead</button>
+          <button class="primary" :disabled="statusForm.busy">Share with the crew</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- crew event form -->
+    <div v-if="meetupForm.open" class="modal-backdrop" @click.self="meetupForm.open = false">
+      <form class="next-card form-card" @submit.prevent="saveMeetup">
+        <button type="button" class="nx-close" @click="meetupForm.open = false" aria-label="Close">✕</button>
+        <h3>Propose a crew event</h3>
+        <p class="muted">Everyone gets a notification and can join with one tap.</p>
+        <label>What <input v-model="meetupForm.title" maxlength="80" required placeholder="e.g. Döner run, Booth tour, Club-Mate tasting"></label>
+        <div class="form-row">
+          <label>When <input v-model="meetupForm.start" type="datetime-local" required></label>
+          <label>How long <select v-model.number="meetupForm.duration">
+            <option v-for="d in [15, 30, 45, 60, 90, 120, 180, 240]" :key="d" :value="d">{{ d < 60 ? d + ' min' : d / 60 + ' h' }}</option></select></label>
+        </div>
+        <label>Where <input v-model="meetupForm.location" maxlength="80" placeholder="e.g. Main entrance, Hall H"></label>
+        <label>Details <textarea v-model="meetupForm.description" maxlength="300" rows="2" placeholder="optional"></textarea></label>
+        <p v-if="meetupForm.error" class="err">{{ meetupForm.error }}</p>
+        <div class="form-actions"><span></span><button class="primary" :disabled="meetupForm.busy">Propose</button></div>
+      </form>
+    </div>
+
+    <footer class="muted">
+      {{ events.length }} events · Fahrplan fetched {{ fmtDateTime(fetchedAt) }}
+      <span :class="live ? 'live' : 'offline'">● {{ live ? 'live' : 'reconnecting' }}</span>
+    </footer>
+  </template>
+</div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

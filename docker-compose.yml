@@ -1,0 +1,21 @@
+services:
+  fahrplan-picker:
+    build: .
+    container_name: ccc-fahrplan-picker
+    restart: unless-stopped
+    #user: "1000:1000"
+    # Public access goes through Caddy (HTTPS). Port 3000 is only reachable from the server itself.
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      SCHEDULE_URL: https://api.events.ccc.de/congress/2026/schedule.json
+      # all = load everything and filter in the UI, main = only load the curated talks
+      SCHEDULE_SCOPE: all
+      REFRESH_MINUTES: "15"
+      # contact address sent to the push services (Web Push / VAPID)
+      VAPID_SUBJECT: mailto:${ACME_EMAIL:-fahrplan-picker@example.org}
+    volumes:
+      - picker-data:/data
+
+volumes:
+  picker-data:
