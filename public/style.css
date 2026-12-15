@@ -429,12 +429,12 @@ header .me { z-index: 6; } /* Clippy's bubble must lie above the nav row */
 .clippy-dot { position: absolute; top: -4px; right: -6px; min-width: 1.3em; height: 1.3em; border-radius: 99px; background: #e5484d; color: #fff;
   font: 700 .65rem/1.3em system-ui, sans-serif; font-style: normal; text-align: center; padding: 0 .25em; }
 /* the classic Office assistant bubble (deliberately the same in every theme) */
-.clippy-bubble { position: absolute; top: calc(100% + 12px); right: -40px; width: min(320px, 86vw); z-index: 30;
+.clippy-bubble { --cb-r: -40px; --cb-a: 52px; position: absolute; top: calc(100% + 12px); right: calc(var(--cb-r) - var(--cb-shift, 0px)); width: min(320px, calc(100vw - 16px)); z-index: 30;
   background: #ffffe1; color: #000; border: 1px solid #000; border-radius: 10px; padding: .7rem .8rem .6rem;
   font: 13px/1.4 Tahoma, Verdana, "Segoe UI", sans-serif; box-shadow: 3px 3px 0 rgba(0,0,0,.25); text-align: left;
   animation: cb-in .18s ease-out; cursor: auto; }
 @keyframes cb-in { from { opacity: 0; transform: translateY(-6px); } }
-.clippy-bubble::before, .clippy-bubble::after { content: ""; position: absolute; right: 52px; border: 9px solid transparent; border-top: 0; }
+.clippy-bubble::before, .clippy-bubble::after { content: ""; position: absolute; right: calc(var(--cb-a) + var(--cb-shift, 0px)); border: 9px solid transparent; border-top: 0; }
 .clippy-bubble::before { top: -10px; border-bottom: 10px solid #000; }
 .clippy-bubble::after { top: -8px; border-bottom: 10px solid #ffffe1; }
 .clippy-bubble p { margin: 0 1.2rem 0 0; }
@@ -458,8 +458,7 @@ header .me { z-index: 6; } /* Clippy's bubble must lie above the nav row */
 .cb-empty { margin: .5rem .2rem; color: #555; }
 @media (max-width: 640px) {
   .clippy, .clippy img { height: 32px; }
-  .clippy-bubble { right: -60px; }
-  .clippy-bubble::before, .clippy-bubble::after { right: 68px; }
+  .clippy-bubble { --cb-r: -60px; --cb-a: 68px; }
 }
 
 /* =====================================================================
@@ -634,3 +633,34 @@ details.pick-group summary b { font-size: .8em; background: var(--panel2); borde
 .media-link:hover { background: color-mix(in srgb, #3e9bf5 14%, transparent); }
 .media-link.ready { color: #fff; background: #3e9bf5; border-color: #3e9bf5; font-weight: 600; }
 @media (max-width: 640px) { .vote button.later { flex: 1; } }
+
+/* Halfnarp import */
+.hn-row { margin: 0 0 1.6rem; }
+.hn-drop { margin-top: .6rem; padding: 1rem; }
+.hn-text { width: 100%; margin-top: .5rem; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+  padding: .55em .75em; font: .85em/1.4 var(--mono); resize: vertical; }
+.hn-opts { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin-top: .5rem; font-size: .9em; }
+.hn-opts label { display: inline-flex; gap: .4em; align-items: center; }
+.hn-opts select { padding: .2em .4em; }
+.hn-result { margin-top: .8rem; border-top: 1px solid var(--line); padding-top: .6rem; display: grid; gap: .5rem; }
+.hn-result p { margin: 0; }
+.hn-list { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; display: grid; gap: .15rem; font-size: .88em; }
+.hn-list li { display: flex; gap: .5rem; align-items: baseline; }
+.hn-list li.skip { opacity: .5; }
+.hn-title { flex: 1; }
+.hn-tag { color: var(--thinking); font-weight: 700; }
+.hn-now { white-space: nowrap; }
+.hn-missing { font-size: .88em; }
+.hn-missing ul { margin: .3rem 0; padding-left: 1.1rem; }
+.hn-result .primary { justify-self: start; padding: .5em 1.3em; }
+
+/* Settings → Clippy */
+.clippy-row { margin: 0 0 1.6rem; align-items: flex-start; }
+.clippy-row.off .clippy-opts, .clippy-row.off .clippy-topics, .clippy-row.off .clippy-sub { opacity: .5; }
+.clippy-opts { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; margin: .7rem 0 .2rem; font-size: .9em; align-items: center; }
+.clippy-opts label { display: inline-flex; gap: .45em; align-items: center; }
+.clippy-opts select { max-width: 100%; }
+.clippy-sub { display: block; margin-top: .9rem; }
+.clippy-topics { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.clippy-topics .ask-item { grid-template-columns: auto 1fr; }
+.clippy-wrap.still .c-idle, .clippy-wrap.still .c-jump { animation: none !important; }

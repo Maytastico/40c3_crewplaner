@@ -1,5 +1,5 @@
 // Service worker: makes the app installable and keeps the last schedule/picks viewable offline.
-const CACHE = 'fahrplan-picker-v20';
+const CACHE = 'fahrplan-picker-v23';
 const SHELL = ['/', '/style.css', '/themes.css', '/app.js', '/vendor/vue.js', '/manifest.webmanifest', '/logo.svg', '/clippy/body.png', '/clippy/eye-l.png', '/clippy/eye-r.png', '/clippy/brow-l.png', '/clippy/brow-r.png',
   '/icons/logo-192.png', '/icons/logo-512.png', '/icons/favicon-32.png', '/favicon.svg', '/favicon.ico'];
 

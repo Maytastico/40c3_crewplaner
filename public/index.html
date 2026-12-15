@@ -31,6 +31,7 @@
 <div class="theme-fx cyber" aria-hidden="true"></div>
 <div class="theme-fx teto" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <canvas class="theme-fx matrix" id="matrix-fx" aria-hidden="true"></canvas>
+<div class="theme-fx celeste" aria-hidden="true"><b class="moon"></b><i></i><i></i><i></i></div>
 <div id="app" v-cloak>
 
   <!-- ---------- login ---------- -->
@@ -58,7 +59,11 @@
     <header>
       <div class="kirby-runner" aria-hidden="true"></div>
       <div class="teto-dancer" aria-hidden="true"><i></i></div>
-      <div class="brand">
+      <div class="celeste-run" aria-hidden="true">
+        <div class="cr-mtn m1"></div><div class="cr-mtn m2"></div><div class="cr-mtn m3"></div><div class="cr-mtn m4"></div>
+        <div class="cr-ground"></div><div class="cr-objs"></div><div class="cr-madeline" title="Tap to jump"></div>
+      </div>
+      <div class="brand"><b class="brand-name">
           <em class="v-long">Mays <span>40c3</span> Planer</em>
           <em class="v-mid">Mays <span>Planer</span></em>
           <em class="v-short"><span>40c3</span></em>
@@ -73,7 +78,7 @@
         <button :class="{active: view==='settings'}" @click="view='settings'">Settings <b v-if="splashOpenForMe" class="nav-badge" title="Splash suggestions waiting for your vote">{{ splashOpenForMe }}</b></button>
       </nav>
       <div class="me">
-        <div class="clippy-wrap">
+        <div v-if="clippyPrefs.show" class="clippy-wrap" :class="{still: !clippyPrefs.animate}">
           <button class="clippy" @click="clippyClick" aria-label="Clippy assistant"
                   title="Clippy – click: next talk / next note · double-click: history">
             <!-- one layer per animation so they can run at the same time -->
@@ -394,6 +399,46 @@
         </div>
       </div>
 
+      <h2>Import from Halfnarp</h2>
+      <div class="settings-row hn-row">
+        <div class="install-text">
+          <b>Bring over the talks you picked in the halfnarp</b>
+          <small class="muted">On <a href="https://halfnarp.events.ccc.de/" target="_blank" rel="noopener">halfnarp.events.ccc.de</a> download
+            <b>40C3.ics</b> and drop it here – or paste the file's content, the JSON from “my-preferences”, or simply a list of talk titles / links.</small>
+          <label class="av-drop hn-drop" @dragover.prevent @drop.prevent="hnFile($event.dataTransfer.files[0])">
+            <input type="file" accept=".ics,.json,.txt,text/calendar,application/json,text/plain" @change="hnFile($event.target.files[0])" hidden>
+            <span>📥 Choose <b>40C3.ics</b> or drop it here</span>
+            <small class="muted" v-if="hn.fileName">{{ hn.fileName }}</small>
+          </label>
+          <textarea v-model="hn.text" rows="3" class="hn-text" placeholder="…or paste it here"></textarea>
+          <div class="hn-opts">
+            <label>Mark them as <select v-model="hn.status"><option value="going">✅ Going</option><option value="thinking">🤔 Maybe</option></select></label>
+            <label><input type="checkbox" v-model="hn.overwrite"> also change talks I already picked</label>
+            <button class="chip" :disabled="!hn.text.trim()" @click="hnPreview">Check</button>
+          </div>
+
+          <div v-if="hn.result" class="hn-result">
+            <p><b>{{ hn.result.matched.length }}</b> talk{{ hn.result.matched.length === 1 ? '' : 's' }} found<template v-if="hn.result.unmatched.length">, <b>{{ hn.result.unmatched.length }}</b> not found</template>
+              <small class="muted"> ({{ hn.result.format }})</small></p>
+            <ul v-if="hn.result.matched.length" class="hn-list">
+              <li v-for="m in hn.result.matched" :key="m.ev.id" :class="{skip: m.skip}">
+                <span class="muted pk-when">Day {{ m.ev.dayIndex }} {{ fmtTime(m.ev.start) }}</span>
+                <span class="hn-title">{{ m.ev.title }}</span>
+                <small v-if="m.how === 'probable'" class="hn-tag" title="matched by a similar title">≈</small>
+                <small class="hn-now">{{ m.skip ? 'keeps ' + statusIcon(myVote(m.ev.id)) : (myVote(m.ev.id) ? statusIcon(myVote(m.ev.id)) + ' → ' : '') + statusIcon(hn.status) }}</small>
+              </li>
+            </ul>
+            <details v-if="hn.result.unmatched.length" class="hn-missing"><summary>Not found in the Fahrplan ({{ hn.result.unmatched.length }})</summary>
+              <ul><li v-for="(u, i) in hn.result.unmatched" :key="i">{{ u }}</li></ul>
+              <small class="muted">Talks can be missing if they were moved, renamed or aren't in the Fahrplan yet.</small>
+            </details>
+            <button class="primary" :disabled="!hnToImport || hn.busy" @click="hnImport">Import {{ hnToImport }} talk{{ hnToImport === 1 ? '' : 's' }}</button>
+          </div>
+          <p v-if="hn.msg" class="av-ok">{{ hn.msg }}</p>
+          <p v-if="hn.error" class="err">{{ hn.error }}</p>
+        </div>
+      </div>
+
       <h2>Splash texts</h2>
       <div class="splash-admin">
         <p class="muted">The yellow text next to the logo, like in Minecraft. Suggest your own – once
@@ -430,6 +475,38 @@
         <h3>In rotation <small class="muted">({{ approvedSplashes.length }})</small></h3>
         <div class="splash-chips">
           <button v-for="sp in approvedSplashes" :key="sp.id" class="chip" :class="{on: splash === sp.text}" @click="splash = sp.text" :title="'by ' + sp.author">{{ sp.text }}</button>
+        </div>
+      </div>
+
+      <h2 id="clippy-settings">Clippy</h2>
+      <div class="settings-row clippy-row" :class="{off: !clippyPrefs.show}">
+        <div class="install-text">
+          <label class="ask-master"><input type="checkbox" v-model="clippyPrefs.show" @change="saveClippyPrefs">
+            <b>Show Clippy in the header</b></label>
+          <small class="muted">When hidden, Clippy stays quiet – his notes still land in the history for when you bring him back.</small>
+          <div class="clippy-opts">
+            <label>Notes <select v-model="clippyPrefs.popup" :disabled="!clippyPrefs.show" @change="saveClippyPrefs">
+              <option value="auto">open the speech bubble</option>
+              <option value="quiet">only show a red dot – click Clippy to read</option></select></label>
+            <label>Close bubble after <select v-model.number="clippyPrefs.closeAfter" :disabled="!clippyPrefs.show" @change="saveClippyPrefs">
+              <option :value="6">6 s</option><option :value="11">11 s</option><option :value="20">20 s</option><option :value="40">40 s</option>
+              <option :value="0">never – I close it myself</option></select></label>
+            <label><input type="checkbox" v-model="clippyPrefs.animate" :disabled="!clippyPrefs.show" @change="saveClippyPrefs"> sway, hop and blink</label>
+          </div>
+          <b class="clippy-sub">Clippy tells me about</b>
+          <div class="ask-list clippy-topics">
+            <label v-for="t in CLIPPY_TOPICS" :key="t.key" class="ask-item" :class="{off: !clippyPrefs.topics[t.key]}">
+              <input type="checkbox" v-model="clippyPrefs.topics[t.key]" :disabled="!clippyPrefs.show" @change="saveClippyPrefs">
+              <span class="ask-text"><b>{{ t.icon }} {{ t.name }}</b><small class="muted">{{ t.desc }}</small></span>
+            </label>
+          </div>
+          <label class="ask-push"><input type="checkbox" v-model="clippyPrefs.nopeWatch" :disabled="!clippyPrefs.show" @change="saveClippyPrefs">
+            offer “📺 Watch later” when I click ❌ Nope on a recorded talk</label>
+          <p v-if="clippySaved" class="av-ok">✓ Saved</p>
+        </div>
+        <div class="notif-buttons">
+          <button class="chip" @click="clippyDemo">Try it</button>
+          <button class="chip" @click="resetClippyPrefs" title="Everything on, bubble opens, watch-later offer off">Reset</button>
         </div>
       </div>
 

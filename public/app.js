@@ -33,6 +33,8 @@ const THEMES = [
     p: { bg: '#ffeaf3', bar: 'linear-gradient(180deg,#bfe6ff,#ffd8ea)', panel: '#fff8fb', accent: '#ff4f9a', chip: '#e2508f', on: '#ff4f9a' } },
   { key: 'teto', name: 'Teto', desc: 'Teto dancing in the header, flying baguettes', img: '/themes/teto/chibi.png',
     p: { bg: 'url(/themes/teto/closeup.png) center / cover', bar: 'linear-gradient(90deg,#ff3b55,#2b2327)', panel: 'rgba(43,35,39,.9)', accent: '#ff3b55', chip: '#ff8fa3', on: '#ff3b55' } },
+  { key: 'celeste', name: 'Celeste', desc: 'Mountain run at dusk, a trans shark in the sky', img: '/themes/celeste/icon.png',
+    p: { bg: 'linear-gradient(180deg,#141b2e,#3a2350 55%,#b56662 85%,#f5a067)', bar: 'linear-gradient(180deg,#141b2e,#5a2b52 70%,#e08a6a)', panel: 'rgba(30,27,56,.92)', accent: '#ff7a6b', chip: '#f5a067', on: '#ff7a6b' } },
 ];
 
 /** Matrix "digital rain" on a fixed canvas behind the app. */
@@ -77,6 +79,112 @@ const matrixFx = {
   },
 };
 
+/** Celeste header run: Madeline runs along the header, jumps over spikes and rocks,
+ *  the mountain layers rush past while she is in the air. Tap her to jump. */
+const celesteFx = {
+  raf: 0,
+  start() {
+    if (this.raf) return;
+    const S = 2;                        // pixel scale of the sprites
+    const MW = 13 * S, MH = 18 * S;     // Madeline
+    const SPEED = 110;                  // ground speed px/s
+    const JUMP_T = 0.8, JUMP_H = 38;
+    const PAR = [0.06, 0.14, 0.3, 0.55]; // mountain layers, back → front
+    const OBST = [
+      { cls: 'spikes', w: 17 * S, h: 6 * S },
+      { cls: 'rock', w: 10 * S, h: 7 * S },
+      { cls: 'spikes', w: 17 * S, h: 6 * S },
+    ];
+    const st = this.st = { t: 0, last: 0, objs: [], next: 260, off: [0, 0, 0, 0], boost: 1, jump: -1, frameT: 0, frame: 0 };
+    const root = () => document.querySelector('header .celeste-run');
+    this.onTap = (e) => { if (e.target.closest?.('.cr-madeline') && st.jump < 0) st.jump = 0; };
+    document.addEventListener('pointerdown', this.onTap);
+    const tick = (now) => {
+      this.raf = requestAnimationFrame(tick);
+      const el = root();
+      const dt = Math.min(0.05, st.last ? (now - st.last) / 1000 : 0);
+      st.last = now;
+      if (!el || !el.offsetWidth || document.hidden) return;
+      const W = el.offsetWidth;
+      const objsEl = el.querySelector('.cr-objs');
+      const mad = el.querySelector('.cr-madeline');
+      const layers = el.querySelectorAll('.cr-mtn');
+      const madX = Math.max(36, Math.round(W * 0.12));
+
+      // world moves left
+      const dx = SPEED * dt;
+      st.next -= dx;
+      if (st.next <= 0) {
+        const o = OBST[(Math.random() * OBST.length) | 0];
+        const node = document.createElement('i');
+        node.className = 'cr-obj ' + o.cls;
+        objsEl.appendChild(node);
+        const obj = { node, x: W + 10, w: o.w, h: o.h, pick: null };
+        if (Math.random() < 0.45) {
+          const p = document.createElement('i');
+          p.className = 'cr-obj pick ' + (Math.random() < 0.6 ? 'berry' : 'crystal');
+          objsEl.appendChild(p);
+          obj.pick = p;
+        }
+        st.objs.push(obj);
+        st.next = 200 + Math.random() * 260;
+      }
+      for (const o of st.objs) {
+        o.x -= dx;
+        o.node.style.transform = `translateX(${Math.round(o.x)}px)`;
+        if (o.pick) o.pick.style.transform = `translateX(${Math.round(o.x + o.w / 2 - 8)}px)`;
+        // auto jump just before the obstacle
+        const gap = o.x - (madX + MW);
+        if (st.jump < 0 && gap > 0 && gap < SPEED * 0.1) st.jump = 0;
+        // collect the pickup above the obstacle
+        if (o.pick && !o.pick.classList.contains('got') && st.jump > 0 && o.x < madX + MW && o.x + o.w > madX) {
+          o.pick.classList.add('got');
+        }
+      }
+      st.objs = st.objs.filter((o) => {
+        if (o.x > -60) return true;
+        o.node.remove(); o.pick?.remove(); return false;
+      });
+
+      // jump arc
+      let y = 0;
+      if (st.jump >= 0) {
+        st.jump += dt / JUMP_T;
+        if (st.jump >= 1) st.jump = -1;
+        else y = 4 * JUMP_H * st.jump * (1 - st.jump);
+      }
+      // mountains fly by while she is in the air
+      const target = st.jump >= 0 ? 6 : 1;
+      st.boost += (target - st.boost) * Math.min(1, dt * (st.jump >= 0 ? 6 : 2.5));
+      layers.forEach((l, i) => {
+        st.off[i] = (st.off[i] + SPEED * PAR[i] * st.boost * dt) % 688;
+        l.style.backgroundPositionX = `${-Math.round(st.off[i])}px`;
+      });
+      const ground = el.querySelector('.cr-ground');
+      if (ground) { st.g = ((st.g || 0) + dx) % 16; ground.style.backgroundPositionX = `${-Math.round(st.g)}px`; }
+
+      // sprite frame: two run frames, one in the air
+      st.frameT += dt;
+      if (st.frameT > 0.12) { st.frameT = 0; st.frame ^= 1; }
+      const f = st.jump >= 0 ? 2 : st.frame;
+      mad.style.backgroundPositionX = `${-f * MW}px`;
+      mad.style.transform = `translate(${madX}px, ${-Math.round(y)}px)`;
+    };
+    this.raf = requestAnimationFrame(tick);
+  },
+  stop() {
+    if (!this.raf) return;
+    cancelAnimationFrame(this.raf); this.raf = 0;
+    document.removeEventListener('pointerdown', this.onTap);
+    const el = document.querySelector('header .celeste-run');
+    if (el) {
+      el.querySelector('.cr-objs').replaceChildren();
+      el.querySelector('.cr-madeline').removeAttribute('style');
+      el.querySelectorAll('.cr-mtn').forEach((l) => l.removeAttribute('style'));
+    }
+  },
+};
+
 const EMOJIS = ['🦄', '🐙', '🐱', '🐶', '🦊', '🐸', '🐼', '🐧', '🦉', '🐝', '🦖', '🐉', '👾', '🤖', '👽', '💀',
   '🌈', '🏳️‍🌈', '🏳️‍⚧️', '⭐', '🔥', '⚡', '💾', '🖥️', '🔐', '🛰️', '🚀', '🧪', '🎧', '🎸', '🍕', '☕',
   '🧉', '🍩', '🌸', '🍄', '🌙', '💜', '🖤', '😎', '🤓', '🥳', '😺', '🫠'];
@@ -105,6 +213,36 @@ const ASK_QUESTIONS = [
 ];
 const ASK_DEFAULTS = { enabled: true, push: true, morning: { on: true, time: '09:00' }, lunch: { on: true, time: '12:00' }, evening: { on: true, time: '17:30' } };
 const ASK_WINDOW = 150; // minutes
+
+/** What Clippy talks about (Settings → Clippy). Each message kind belongs to one topic. */
+const CLIPPY_TOPICS = [
+  { key: 'next', icon: '⏰', name: 'My next talk', desc: 'when it starts, room and walking time', kinds: ['next', 'soon'] },
+  { key: 'picks', icon: '🎉', name: 'Same picks', desc: 'someone else picked a talk you picked', kinds: ['vote'] },
+  { key: 'crew', icon: '🗓', name: 'Crew plans & events', desc: 'shared plans, proposed events, who joins', kinds: ['crew'] },
+  { key: 'groups', icon: '👥', name: 'Talk groups', desc: 'new groups and who joined', kinds: ['group'] },
+  { key: 'chat', icon: '💬', name: 'Group chat messages', desc: 'new messages in your groups', kinds: ['chat'] },
+  { key: 'media', icon: '📺', name: 'Recordings', desc: 'a watch-later video is on media.ccc.de', kinds: ['media'] },
+  { key: 'talks', icon: '🆕', name: 'New talks', desc: 'talks added to the Fahrplan', kinds: ['talk'] },
+  { key: 'people', icon: '👋', name: 'New people', desc: 'someone joined the crew', kinds: ['user'] },
+  { key: 'splash', icon: '✨', name: 'Splash texts', desc: 'new suggestions and accepted splashes', kinds: ['splash'] },
+];
+const CLIPPY_DEFAULTS = {
+  show: true,        // show Clippy in the header at all
+  popup: 'auto',     // 'auto' = open the bubble, 'quiet' = only a red dot, click Clippy to read
+  closeAfter: 11,    // seconds, 0 = stay until closed
+  animate: true,     // sway, hop, blink
+  nopeWatch: false,  // offer "watch later" after clicking Nope
+  topics: Object.fromEntries(CLIPPY_TOPICS.map((t) => [t.key, true])),
+};
+function clippyPrefsFrom(v) {
+  const d = JSON.parse(JSON.stringify(CLIPPY_DEFAULTS));
+  if (!v || typeof v !== 'object') return d;
+  for (const k of ['show', 'animate', 'nopeWatch']) if (typeof v[k] === 'boolean') d[k] = v[k];
+  if (['auto', 'quiet'].includes(v.popup)) d.popup = v.popup;
+  if ([0, 6, 11, 20, 40].includes(v.closeAfter)) d.closeAfter = v.closeAfter;
+  for (const t of CLIPPY_TOPICS) if (typeof v.topics?.[t.key] === 'boolean') d.topics[t.key] = v.topics[t.key];
+  return d;
+}
 
 const TRACK_FALLBACK = ['#c892d6', '#7eae83', '#ffbc40', '#ea6f82', '#15ada3', '#9fa4e8', '#b69d93', '#6fb3e0'];
 
@@ -163,14 +301,16 @@ const app = createApp({
       meetupForm: { open: false, title: '', location: '', start: '', duration: 60, description: '', busy: false, error: '' },
       highlightMeetup: null,
       setup: { open: false, never: false },
+      hn: { text: '', fileName: '', status: 'going', overwrite: false, result: null, busy: false, msg: '', error: '' },
       watch: {},   // eventId → true (my "watch later" list)
       media: {},   // eventId → { url, thumb, foundAt } (recording found on media.ccc.de)
       watchOnly: store.get('watchOnly') === '1',
       groups: [],
       group: { open: false, id: null, data: null, event: null, tab: 'chat', chatInput: '', noteInput: '', editId: null, editText: '' },
       groupRead: {},
-      ASK_QUESTIONS,
+      ASK_QUESTIONS, CLIPPY_TOPICS,
       askPrefs: JSON.parse(JSON.stringify(ASK_DEFAULTS)),
+      clippyPrefs: clippyPrefsFrom(null), clippySaved: false,
       askSaved: false,
       nextOpen: false,
       nextCard: null,
@@ -283,6 +423,7 @@ const app = createApp({
     },
     setupAllDone() { return !this.setupNeedsInstall && !this.setupNeedsNotif; },
     watchCount() { return Object.keys(this.watch).filter((id) => this.eventById[id]).length; },
+    hnToImport() { return this.hn.result ? this.hn.result.matched.filter((m) => !m.skip).length : 0; },
     groupByEvent() { return Object.fromEntries(this.groups.map((g) => [g.eventId, g])); },
     groupIsMember() { return !!this.group.data?.members.some((n) => n.toLowerCase() === (this.me || '').toLowerCase()); },
     todayServer() { return new Date(this.serverNow).toLocaleDateString('sv-SE', { timeZone: this.tz() }); },
@@ -412,6 +553,8 @@ const app = createApp({
     motionOn() { this.applyTheme(); },
     mineOnly(v) { store.set('mineOnly', v ? '1' : null); },
     watchOnly(v) { store.set('watchOnly', v ? '1' : null); },
+    'hn.overwrite'() { if (this.hn.result) this.hnPreview(); },
+    'hn.status'() { if (this.hn.result) this.hnPreview(); },
     category(v) { store.set('category', v); },
     rec(v) { store.set('rec', v || null); },
     tracksSel: { deep: true, handler(v) { store.set('tracksSel', JSON.stringify(v)); } },
@@ -449,9 +592,9 @@ const app = createApp({
       try {
         await api('PUT', '/api/votes', { nick: this.me, eventId, status: next });
         if (['going', 'thinking'].includes(next)) this.clippyAskGroup(this.groupByEvent[eventId]);
-        if (next === 'not_going' && !this.watch[eventId] && this.eventById[eventId]?.recorded !== false) {
+        if (next === 'not_going' && this.clippyPrefs.nopeWatch && !this.watch[eventId] && this.eventById[eventId]?.recorded !== false) {
           this.say(`📺 Not going to “${this.eventById[eventId].title}”? I can tell you when the recording is on media.ccc.de.`,
-            { kind: 'media', key: `nope-watch:${eventId}`, actions: [{ label: '📺 Watch later', name: 'watch', arg: eventId }] });
+            { kind: 'media', key: `nope-watch:${eventId}`, actions: [{ label: '📺 Watch later', name: 'watch', arg: eventId }, { label: 'Don’t ask again', name: 'nope-watch-off' }] });
         }
       } catch (e) {
         alert(e.message);
@@ -558,7 +701,11 @@ const app = createApp({
       this.clippy.history.unshift(item);
       this.clippy.history.splice(60);
       this.clippyStore('history', this.clippy.history);
-      if (this.clippy.msg) this.clippy.queue.push(item); else this.showClippy(item);
+      const prefs = this.clippyPrefs;
+      const topic = CLIPPY_TOPICS.find((t) => t.kinds.includes(kind));
+      if (topic && !prefs.topics[topic.key]) return; // muted topic: only kept in the history
+      if (!prefs.show) return;
+      if (this.clippy.msg || prefs.popup === 'quiet') this.clippy.queue.push(item); else this.showClippy(item);
     },
     showClippy(item) {
       const c = this.clippy;
@@ -566,7 +713,34 @@ const app = createApp({
       c.bounce = false; requestAnimationFrame(() => requestAnimationFrame(() => (c.bounce = true)));
       setTimeout(() => (c.bounce = false), 800);
       clearTimeout(this._clippyTimer);
-      if (!c.held) this._clippyTimer = setTimeout(() => this.clippyNext(), 11000);
+      if (!c.held && this.clippyPrefs.closeAfter) this._clippyTimer = setTimeout(() => this.clippyNext(), this.clippyPrefs.closeAfter * 1000);
+      this.$nextTick(() => this.placeClippyBubble());
+    },
+    /** Keep the bubble inside the window, wherever Clippy ends up in the (wrapping) header. */
+    placeClippyBubble() {
+      const b = document.querySelector('.clippy-bubble');
+      if (!b) return;
+      b.style.setProperty('--cb-shift', '0px');
+      const r = b.getBoundingClientRect();
+      const pad = 8;
+      let shift = 0;
+      if (r.left < pad) shift = pad - r.left;                                  // too far left → move right
+      else if (r.right > innerWidth - pad) shift = innerWidth - pad - r.right; // too far right → move left
+      if (shift) b.style.setProperty('--cb-shift', `${Math.round(shift)}px`);
+    },
+    saveClippyPrefs() {
+      this.clippyPrefs = clippyPrefsFrom(this.clippyPrefs);
+      this.clippyStore('prefs', this.clippyPrefs);
+      if (this.clippyPrefs.popup === 'auto' && !this.clippy.msg && this.clippy.queue.length) this.clippyNext();
+      if (!this.clippyPrefs.closeAfter) clearTimeout(this._clippyTimer);
+      this.clippySaved = true; clearTimeout(this._clippySavedT);
+      this._clippySavedT = setTimeout(() => (this.clippySaved = false), 1800);
+    },
+    resetClippyPrefs() { this.clippyPrefs = clippyPrefsFrom(null); this.saveClippyPrefs(); },
+    clippyDemo() {
+      this.clippyPrefs.show = true;
+      this.showClippy({ t: Date.now(), text: '📎 Hi! This is how my notes look. You can change what I tell you right here.', kind: 'info' });
+      scrollTo({ top: 0, behavior: 'smooth' });
     },
     clippyNext() {
       const next = this.clippy.queue.shift();
@@ -576,23 +750,24 @@ const app = createApp({
     clippyHold(on) {
       this.clippy.held = on;
       clearTimeout(this._clippyTimer);
-      if (!on && this.clippy.msg) this._clippyTimer = setTimeout(() => this.clippyNext(), 5000);
+      if (!on && this.clippy.msg && this.clippyPrefs.closeAfter) this._clippyTimer = setTimeout(() => this.clippyNext(), 5000);
     },
     /** Idle: besides the constant sway, hop at a random moment every 4–14 s. */
     clippyIdleJump() {
       clearTimeout(this._clippyIdle);
       this._clippyIdle = setTimeout(() => {
-        if (!this.clippy.happy) {
+        if (!this.clippy.happy && this.clippyPrefs.animate) {
           this.clippy.jump = true;
           setTimeout(() => (this.clippy.jump = false), 750);
         }
         this.clippyIdleJump();
     this.clippyFace();
+    addEventListener('resize', () => this.placeClippyBubble());
       }, 4000 + Math.random() * 10000);
     },
     /** Face: blink every 2–6 s (sometimes twice), move the eyebrows every 3–9 s. */
     clippyFace() {
-      const blinkOnce = (then) => { this.clippy.blink = true; setTimeout(() => { this.clippy.blink = false; then && setTimeout(then, 140); }, 170); };
+      const blinkOnce = (then) => { if (!this.clippyPrefs.animate) return; this.clippy.blink = true; setTimeout(() => { this.clippy.blink = false; then && setTimeout(then, 140); }, 170); };
       const blinkLoop = () => {
         clearTimeout(this._clippyBlink);
         this._clippyBlink = setTimeout(() => { blinkOnce(Math.random() < 0.25 ? () => blinkOnce() : null); blinkLoop(); }, 2000 + Math.random() * 4000);
@@ -600,7 +775,7 @@ const app = createApp({
       const browLoop = () => {
         clearTimeout(this._clippyBrow);
         this._clippyBrow = setTimeout(() => {
-          if (!this.clippy.happy) {
+          if (!this.clippy.happy && this.clippyPrefs.animate) {
             this.clippy.brow = ['up', 'l', 'r', 'wiggle', 'up', 'frown'][Math.floor(Math.random() * 6)];
             setTimeout(() => (this.clippy.brow = null), 900 + Math.random() * 600);
           }
@@ -710,6 +885,124 @@ const app = createApp({
       const first = this.eventById[talks[0]];
       this.say(`🎉 While you were away ${this.joinNames(names)} picked ${talks.length === 1 ? `“${first.title}”` : `${talks.length} of your talks, e.g. “${first.title}”`} too.`,
         { kind: 'vote', eventId: first.id, actions: [{ label: 'Open People', name: 'people' }] });
+    },
+
+    // ---------- import from Halfnarp ----------
+    statusIcon(k) { return STATUSES.find((x) => x.key === k)?.icon || ''; },
+    async hnFile(file) {
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) { this.hn.error = 'That file is too big for a halfnarp export.'; return; }
+      this.hn.text = await file.text();
+      this.hn.fileName = file.name;
+      this.hnPreview();
+    },
+    /** Understands the halfnarp .ics, the "my-preferences" JSON, and plain lists of titles or links. */
+    hnParse(text) {
+      const t = text.trim();
+      const items = [];
+      if (/^[\[{]/.test(t)) {
+        let data;
+        try { data = JSON.parse(t); } catch { throw new Error('This looks like JSON, but it can’t be read.'); }
+        const list = Array.isArray(data) ? data : data.preferred_submissions || data.talks || data.events || [];
+        for (const x of list) {
+          if (typeof x === 'number' || /^\d+$/.test(String(x))) items.push({ nums: [String(x)], raw: `#${x}` });
+          else if (typeof x === 'string') items.push(/^https?:/.test(x) ? { url: x, raw: x } : { title: x, raw: x });
+          else if (x && typeof x === 'object') items.push({ title: x.title || x.name || '', url: x.url || '', nums: [x.id, x.event_id, x.submission_id].filter((v) => v != null).map(String), code: x.code || '', raw: x.title || x.code || JSON.stringify(x).slice(0, 60) });
+        }
+        return { format: 'JSON', items };
+      }
+      if (/BEGIN:VEVENT/i.test(t)) {
+        const lines = t.replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n'); // unfold folded lines
+        const unesc = (v) => v.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').trim();
+        let cur = null;
+        for (const line of lines) {
+          if (/^BEGIN:VEVENT/i.test(line)) cur = {};
+          else if (/^END:VEVENT/i.test(line)) { if (cur) items.push({ ...cur, raw: cur.title || cur.url || cur.uid || '?' }); cur = null; }
+          else if (cur) {
+            const m = line.match(/^([A-Z-]+)(;[^:]*)?:(.*)$/i);
+            if (!m) continue;
+            const [, k, , v] = m;
+            if (/^SUMMARY$/i.test(k)) cur.title = unesc(v);
+            else if (/^URL$/i.test(k)) cur.url = v.trim();
+            else if (/^UID$/i.test(k)) cur.uid = v.trim();
+            else if (/^DTSTART$/i.test(k)) cur.start = v.trim();
+          }
+        }
+        return { format: 'calendar file', items };
+      }
+      for (const line of t.split(/\n+/).map((l) => l.trim()).filter(Boolean)) {
+        items.push(/^https?:\/\//.test(line) ? { url: line, raw: line } : { title: line.replace(/^[-*•\d.)\s]+/, ''), raw: line });
+      }
+      return { format: 'list', items };
+    },
+    hnMatch(item) {
+      const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+      const evs = this.events;
+      const hay = [item.url, item.uid, item.raw].filter(Boolean).join(' ');
+      const code = item.code || (hay.match(/\/talk\/([A-Za-z0-9]+)/) || [])[1];
+      if (code) { const e = evs.find((x) => x.code && x.code.toLowerCase() === code.toLowerCase()); if (e) return { ev: e, how: 'code' }; }
+      const guid = (hay.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i) || [])[0];
+      if (guid) { const e = evs.find((x) => x.id.toLowerCase() === guid.toLowerCase()); if (e) return { ev: e, how: 'guid' }; }
+      if (item.url) {
+        const tail = item.url.replace(/[?#].*$/, '').replace(/\/$/, '').split('/').pop().replace(/\.html$/, '');
+        const e = evs.find((x) => (x.url && x.url.replace(/\/$/, '').endsWith('/' + tail)) || (x.slug && x.slug === tail));
+        if (e) return { ev: e, how: 'link' };
+      }
+      const nums = [...(item.nums || []), ...((item.url || '').match(/\/events?\/(\d+)/) || []).slice(1)];
+      // numeric ids can repeat across the merged sources: prefer the curated talk, skip if still ambiguous
+      for (const n of nums) {
+        let hits = evs.filter((x) => x.num === n);
+        if (hits.length > 1) hits = hits.filter((x) => x.category === 'curated');
+        if (hits.length === 1) return { ev: hits[0], how: 'id' };
+      }
+      const title = norm(item.title);
+      if (title) {
+        const same = evs.filter((x) => norm(x.title) === title);
+        if (same.length) {
+          const at = item.start ? Date.parse(item.start.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)(Z?)$/, '$1-$2-$3T$4:$5:$6$7')) : NaN;
+          same.sort((a, b) => (Number.isNaN(at) ? 0 : Math.abs(Date.parse(a.start) - at) - Math.abs(Date.parse(b.start) - at)));
+          return { ev: same[0], how: 'title' };
+        }
+        if (title.length >= 10) {
+          const e = evs.find((x) => { const n = norm(x.title); return n.length >= 10 && (n.includes(title) || title.includes(n)); });
+          if (e) return { ev: e, how: 'probable' };
+        }
+      }
+      return null;
+    },
+    hnPreview() {
+      this.hn.error = ''; this.hn.msg = ''; this.hn.result = null;
+      try {
+        const { format, items } = this.hnParse(this.hn.text);
+        if (!items.length) throw new Error('No talks found in there. Is it the 40C3.ics from the halfnarp?');
+        const matched = [], unmatched = [], seen = new Set();
+        for (const it of items) {
+          const m = this.hnMatch(it);
+          if (!m) { unmatched.push(it.raw || it.title || it.url); continue; }
+          if (seen.has(m.ev.id)) continue;
+          seen.add(m.ev.id);
+          const cur = this.myVote(m.ev.id);
+          matched.push({ ...m, skip: !!cur && !this.hn.overwrite || cur === this.hn.status });
+        }
+        matched.sort((a, b) => a.ev.start.localeCompare(b.ev.start));
+        this.hn.result = { format, matched, unmatched };
+      } catch (e) { this.hn.error = e.message; }
+    },
+    async hnImport() {
+      const todo = this.hn.result.matched.filter((m) => !m.skip);
+      this.hn.busy = true; this.hn.error = '';
+      let done = 0;
+      try {
+        for (const m of todo) {
+          await api('PUT', '/api/votes', { nick: this.me, eventId: m.ev.id, status: this.hn.status });
+          this.applyVote({ nick: this.me, eventId: m.ev.id, status: this.hn.status });
+          done++;
+        }
+        this.hn.msg = `✓ Imported ${done} talk${done === 1 ? '' : 's'} as ${this.statusIcon(this.hn.status)}.`;
+        this.hn.result = null; this.hn.text = ''; this.hn.fileName = '';
+        this.say(`📥 I imported ${done} talks from your halfnarp. Check the Timeline for overlaps – I marked clashes with ⚡.`, { kind: 'info', actions: [{ label: 'Open Timeline', name: 'timeline' }] });
+      } catch (e) { this.hn.error = `Stopped after ${done}: ${e.message}`; }
+      finally { this.hn.busy = false; }
     },
 
     // ---------- watch later (recordings on media.ccc.de) ----------
@@ -873,6 +1166,7 @@ const app = createApp({
     /** After login / page load: what happened since the last visit, then the next talk. */
     async clippyStartup() {
       if (!this.me) return;
+      this.clippyPrefs = clippyPrefsFrom(this.clippyStore('prefs'));
       await this.loadAskPrefs();
       this.groupRead = this.clippyStore('groupRead') || {};
       const watchList = await this.loadWatch();
@@ -918,10 +1212,16 @@ const app = createApp({
       if (a.name === 'status') this.openStatus(a.arg);
       else if (a.name === 'meetup') this.openMeetupForm();
       else if (a.name === 'crew') this.view = 'crew';
+      else if (a.name === 'nope-watch-off') {
+        this.clippyPrefs.nopeWatch = false; this.saveClippyPrefs(); this.clippyNext();
+        this.say('👍 OK, I won’t ask about watch later anymore. You can turn it back on in Settings → Clippy.', { kind: 'info', actions: [{ label: '⚙ Clippy settings', name: 'clippy-settings' }] });
+      }
+      else if (a.name === 'clippy-settings') { this.view = 'settings'; this.clippyNext(); this.$nextTick(() => document.getElementById('clippy-settings')?.scrollIntoView({ behavior: 'smooth' })); }
       else if (a.name === 'join') this.joinMeetup(a.arg, true).then(() => this.say('🙋 You’re in! I’ll remind you before it starts.', { kind: 'crew' }));
       else if (a.name === 'open-meetup') this.showMeetup(a.arg);
       else if (a.name === 'ask-settings') this.openAskSettings();
       else if (a.name === 'people') this.view = 'people';
+      else if (a.name === 'timeline') this.view = 'timeline';
       else if (a.name === 'group') this.openGroupFor(a.arg);
       else if (a.name === 'url') window.open(a.arg, '_blank', 'noopener');
       else if (a.name === 'watch-list') { this.view = 'schedule'; this.watchOnly = true; this.day = null; }
@@ -1200,13 +1500,14 @@ const app = createApp({
     applyTheme() {
       const root = document.documentElement;
       const bar = { default: '#0f1115', rainbow: '#120f1a', trans: '#ffffff', rosa: '#fff0f6', metal: '#2b2e33',
-        cyber: '#0a0216', matrix: '#000000', glass: '#eef2f8', kirby: '#bfe6ff', teto: '#3a2a30' }[this.theme] || '#0f1115';
+        cyber: '#0a0216', matrix: '#000000', glass: '#eef2f8', kirby: '#bfe6ff', teto: '#3a2a30', celeste: '#141b2e' }[this.theme] || '#0f1115';
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bar);
       root.dataset.theme = this.theme;
       root.dataset.motion = this.motionOn ? 'on' : 'off';
       store.set('theme', this.theme);
       store.set('motion', this.motionOn ? 'on' : 'off');
       if (this.theme === 'matrix' && this.motionOn) matrixFx.start(); else matrixFx.stop();
+      if (this.theme === 'celeste' && this.motionOn) celesteFx.start(); else celesteFx.stop();
     },
 
     toggleTrack(name) {
